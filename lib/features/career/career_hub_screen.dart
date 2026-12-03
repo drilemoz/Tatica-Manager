@@ -16,6 +16,7 @@ import 'career_hub_info_links.dart';
 import 'career_hub_save_cards.dart';
 import 'club_editor_screen.dart';
 import 'new_career_flow_screen.dart';
+import '../updates/update_screen.dart';
 
 class CareerHubScreen extends ConsumerWidget {
   const CareerHubScreen({super.key});
@@ -101,6 +102,12 @@ class CareerHubScreen extends ConsumerWidget {
               onSettings: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const PreCareerSettingsScreen()),
               ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateScreen())),
+              icon: const Icon(Icons.system_update),
+              label: const Text('Atualizações'),
             ),
             const SizedBox(height: 26),
             _VersionFooter(onTap: () => _openDiagnostics(context)),

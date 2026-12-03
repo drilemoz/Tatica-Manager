@@ -4,8 +4,8 @@ Reconstrução do Tática Manager em Flutter + Dart, com foco mobile-first, modo
 
 Repositório oficial: https://github.com/adriedsonlemoz/Tatica-Manager
 
-**Release atual:** `0.1.1.148`
-**Android versionCode:** `149`
+**Release atual:** `0.1.1.149`
+**Android versionCode:** `150`
 
 ## Fonte oficial de versão
 
@@ -13,15 +13,22 @@ A versão visível da release é definida pelo arquivo `VERSION`. O `tool/versio
 
 Arquivos de identificação/versionamento incluídos no projeto:
 
-- `VERSION` — fonte canônica da versão visível (`0.1.1.148`);
+- `VERSION` — fonte canônica da versão visível (`0.1.1.149`);
 - `app.json` — identidade externa do aplicativo;
-- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+149`);
-- Android — plataforma versionada no repositório, com `versionName 0.1.1.148` e `versionCode 149`;
+- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+150`);
+- Android — plataforma versionada no repositório, com `versionName 0.1.1.149` e `versionCode 150`;
 - iOS — catálogo `AppIcon.appiconset` com todos os tamanhos já versionado; a estrutura Xcode completa será sincronizada quando a plataforma iOS for adicionada;
 - GitHub Actions — valida a versão embutida no APK antes de publicar o Artifact.
 
-> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.148`, o pubspec é `0.1.1+149`; a próxima entrega normalmente será `0.1.1.149`.
+> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.149`, o pubspec é `0.1.1+150`; a próxima entrega normalmente será `0.1.1.150`.
 
+
+## Distribuição AL Sistemas — 0.1.1.149
+
+- Pacote Android `alsistemas.taticamanager`, SDK 36.
+- Workflow Gerar APK: ARM32, ARM64, x86_64 e universal; Releases oficiais somente com assinatura persistente.
+- Central Atualizações consulta `update.json` da release mais recente; veja [distribuição](docs/DISTRIBUICAO_ANDROID.md).
+- A instalação anterior tem outro identificador; dados locais não migram automaticamente.
 
 ## Locução oficial sem fallback — 0.1.1.148
 
@@ -561,7 +568,7 @@ python3 tool/versioning.py sync
 python3 tool/versioning.py verify
 ```
 
-O workflow usa a plataforma Android versionada, cache de Flutter/Pub/Gradle e executa `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --release`, além de conferir o `versionName`/`versionCode` do APK. Não recria `android/` e não executa `flutter clean` em runner novo. O `flutter pub get` resolve as dependências no workspace, mas o CI publica **somente o APK versionado** como Artifact. O `pubspec.lock` não é disponibilizado nos Artifacts.
+O workflow Gerar APK valida cada arquitetura, versão e assinatura. Publica quatro APKs como Artifact e, na main assinada, os quatro APKs e `update.json` no GitHub Releases. Consulte `docs/DISTRIBUICAO_ANDROID.md`.
 
 
 ## Fluxo de substituições em lote — 0.1.1.84

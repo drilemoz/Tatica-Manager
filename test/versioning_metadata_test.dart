@@ -18,6 +18,7 @@ void main() {
     expect(versionCode, greaterThan(0));
     expect(app['version'], visible);
     expect(app['type'], 'flutter');
+    expect(app['applicationId'], 'alsistemas.taticamanager');
 
     final appInfo = File('lib/core/config/app_info.dart').readAsStringSync();
     expect(appInfo, contains("static const String version = '$visible'"));

@@ -18,8 +18,8 @@ val hasReleaseSigning = listOf(
 ).all { !it.isNullOrBlank() }
 
 android {
-    namespace = "com.taticamanager.tatica_manager"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "alsistemas.taticamanager"
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -28,11 +28,18 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.taticamanager.tatica_manager"
+        applicationId = "alsistemas.taticamanager"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
-        versionCode = 149
-        versionName = "0.1.1.148"
+        targetSdk = 36
+        // Explicitly align packaged native libraries with each CI build target.
+        ndk {
+            val abi = System.getenv("TATICA_BUILD_ABI")
+            abiFilters.clear()
+            abiFilters.addAll(if (abi.isNullOrBlank() || abi == "universal")
+                listOf("armeabi-v7a", "arm64-v8a", "x86_64") else listOf(abi))
+        }
+        versionCode = 150
+        versionName = "0.1.1.149"
     }
 
     signingConfigs {
@@ -49,7 +56,7 @@ android {
     buildTypes {
         release {
             // Distributed CI APKs must always use the same persistent key.
-            // Local builds may omit credentials and remain unsigned by this block.
+            // Local/test builds may omit credentials and use a debug signature.
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
@@ -71,4 +78,8 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+dependencies {
+    implementation("androidx.core:core:1.15.0")
 }

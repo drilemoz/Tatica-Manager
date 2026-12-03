@@ -49,8 +49,11 @@ void main() {
     expect(workflow, contains('esta build usará temporariamente a chave debug do runner'));
     expect(appGradle, contains('signingConfigs.getByName("debug")'));
     expect(workflow, contains('GRADLE_OPTS: -Dorg.gradle.vfs.watch=false'));
-    expect(workflow, contains('Upload somente do APK'));
-    expect(workflow, contains('archive: false'));
+    expect(workflow, contains('Upload dos quatro APKs'));
+    expect(workflow, contains('tool/release_apks.py'));
+    expect(appGradle, contains('applicationId = "alsistemas.taticamanager"'));
+    expect(appGradle, contains('compileSdk = 36'));
+    expect(appGradle, contains('targetSdk = 36'));
     expect(workflow, isNot(contains('-pubspec.lock')));
     expect(workflow, isNot(contains('al-sistemas.json')));
   });

@@ -1,4 +1,4 @@
-name: Flutter - Analisar, Testar e Gerar APK
+name: Gerar APK
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
   android:
     name: Flutter 3.47.1 / Android
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 80
 
     steps:
       - name: Checkout
@@ -83,6 +83,7 @@ jobs:
         run: flutter test --no-pub
 
       - name: Validar configuração opcional da assinatura persistente
+        id: signing
         shell: bash
         env:
           TATICA_KEYSTORE_BASE64: ${{ secrets.TATICA_KEYSTORE_BASE64 }}
@@ -98,6 +99,7 @@ jobs:
             echo "Assinatura persistente configurada parcialmente. Cadastre os quatro Secrets ou remova todos temporariamente."
             exit 1
           fi
+          echo "persistent=$([ "$configured" -eq 4 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           if [ "$configured" -eq 0 ]; then
             echo "Secrets de assinatura ainda não configurados: esta build usará temporariamente a chave debug do runner."
           fi
@@ -114,57 +116,79 @@ jobs:
           printf '%s' "$TATICA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tatica-manager-release.jks"
           test -s "$RUNNER_TEMP/tatica-manager-release.jks"
 
-      - name: Gerar APK release
+      - name: Instalar SDK Android 36
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+
+      - name: Gerar APK release por arquitetura e universal
         env:
-          # Runner efêmero: não precisamos manter o watcher VFS do Gradle ativo.
           GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
           TATICA_KEYSTORE_PATH: ${{ runner.temp }}/tatica-manager-release.jks
           TATICA_KEYSTORE_PASSWORD: ${{ secrets.TATICA_KEYSTORE_PASSWORD }}
           TATICA_KEY_ALIAS: ${{ secrets.TATICA_KEY_ALIAS }}
           TATICA_KEY_PASSWORD: ${{ secrets.TATICA_KEY_PASSWORD }}
-        run: flutter build apk --release --no-pub
-
-      - name: Validar versão embutida no APK
-        shell: bash
-        run: |
-          python3 - <<'PY_APK'
-          import json
-          import re
-          from pathlib import Path
-          expected_name = Path('VERSION').read_text(encoding='utf-8').strip()
-          pubspec = Path('pubspec.yaml').read_text(encoding='utf-8')
-          version_match = re.search(r'^version:\s*\d+\.\d+\.\d+\+(\d+)\s*$', pubspec, re.MULTILINE)
-          if not version_match:
-              raise SystemExit('Versão/build não encontrada no pubspec.yaml')
-          expected_code = int(version_match.group(1))
-          metadata = Path('build/app/outputs/apk/release/output-metadata.json')
-          if not metadata.exists():
-              metadata = Path('build/app/outputs/flutter-apk/output-metadata.json')
-          if not metadata.exists():
-              raise SystemExit('output-metadata.json do Android não encontrado')
-          data = json.loads(metadata.read_text(encoding='utf-8'))
-          element = data['elements'][0]
-          actual_name = element.get('versionName')
-          actual_code = element.get('versionCode')
-          if actual_name != expected_name or actual_code != expected_code:
-              raise SystemExit(
-                  f'APK com versão incorreta: {actual_name} ({actual_code}); '
-                  f'esperado {expected_name} ({expected_code})'
-              )
-          print(f'APK validado: {actual_name} (versionCode {actual_code})')
-          PY_APK
-
-      - name: Preparar APK versionado
+          UPDATE_REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk \
-            "dist/tatica-manager-${{ steps.version.outputs.release }}.apk"
+          # Builds por alvo, sem split-per-abi: mesmo versionCode em todos os APKs.
+          for spec in 'android-arm:armeabi-v7a' 'android-arm64:arm64-v8a' 'android-x64:x86_64' 'android-arm,android-arm64,android-x64:universal'; do
+            target="${spec%:*}"
+            abi="${spec##*:}"
+            TATICA_BUILD_ABI="$abi" flutter build apk --release --no-pub --target-platform="$target" --dart-define="UPDATE_REPOSITORY=$UPDATE_REPOSITORY"
+            cp build/app/outputs/flutter-apk/app-release.apk "dist/TaticaManager-$abi.apk"
+          done
 
-      - name: Upload somente do APK
+      - name: Validar os quatro APKs e gerar update.json
+        run: python3 tool/release_apks.py "$ANDROID_HOME/build-tools/36.0.0/aapt" "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+
+      - name: Upload dos quatro APKs
         uses: actions/upload-artifact@v7.0.1
         with:
-          path: dist/tatica-manager-${{ steps.version.outputs.release }}.apk
-          archive: false
+          name: TaticaManager-${{ steps.version.outputs.release }}-APKs
+          path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Preparar artefato para publicação oficial
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.signing.outputs.persistent == 'true'
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: official-release
+          path: dist/update.json
+          if-no-files-found: error
+          retention-days: 1
+
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      persistent: ${{ steps.signing.outputs.persistent }}
+
+  publish:
+    name: Publicar GitHub Release
+    needs: android
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.android.outputs.persistent == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: TaticaManager-${{ needs.android.outputs.release }}-APKs
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: official-release
+          path: dist
+      - name: Publicar release assinada sem sobrescrever versões existentes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE: ${{ needs.android.outputs.release }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          tag="v$RELEASE"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag já existe; incremente VERSION antes de publicar novamente."
+            exit 0
+          fi
+          python3 -c 'import json; print(json.load(open("dist/update.json"))["notes"])' > /tmp/release-notes.md
+          gh release create "$tag" dist/*.apk dist/update.json --target "$COMMIT" --title "Tática Manager $RELEASE" --notes-file /tmp/release-notes.md --latest

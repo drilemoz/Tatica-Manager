@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../domain/season/career_state.dart';
 import '../../domain/settings/match_presentation_settings.dart';
 import 'match_ball_picker.dart';
+import '../updates/update_screen.dart';
 
 class PreCareerSettingsScreen extends ConsumerStatefulWidget {
   const PreCareerSettingsScreen({super.key});
@@ -75,6 +76,8 @@ class _PreCareerSettingsScreenState
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
         children: [
+          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateScreen())), icon: const Icon(Icons.system_update), label: const Text('Atualizações')),
+          const SizedBox(height: 10),
           SectionCard(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

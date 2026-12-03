@@ -1,7 +1,9 @@
 {
   "name": "tatica_manager",
   "displayName": "Tática Manager",
-  "version": "0.1.1.148",
+  "version": "0.1.1.149",
   "type": "flutter",
-  "repository": "https://github.com/adriedsonlemoz/Tatica-Manager"
+  "repository": "https://github.com/adriedsonlemoz/Tatica-Manager",
+  "applicationId": "alsistemas.taticamanager",
+  "publisher": "AL Sistemas"
 }

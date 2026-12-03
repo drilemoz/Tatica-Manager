@@ -1,6 +1,6 @@
 # Assinatura persistente do APK
 
-O projeto está preparado para usar uma única chave release persistente. O `applicationId` permanece `com.taticamanager.tatica_manager` e o `versionCode` continua crescente.
+O projeto está preparado para usar uma única chave release persistente. O `applicationId` agora é `alsistemas.taticamanager` e o `versionCode` continua crescente.
 
 ## Estado temporário
 
@@ -25,4 +25,4 @@ APKs produzidos antes da chave persistente podem ter assinatura diferente. Por i
 
 Depois que uma versão assinada pela chave persistente estiver instalada, as próximas versões assinadas pela mesma chave e com `versionCode` maior poderão atualizar por cima, preservando banco SQLite e saves.
 
-O Artifact do CI continua contendo somente `tatica-manager-<versão>.apk`; `pubspec.lock` não é publicado.
+O CI gera quatro APKs como Artifact. Sem os quatro Secrets não publica GitHub Releases nem atualização oficial. Com os Secrets, na main publica os quatro APKs e update.json. Consulte DISTRIBUICAO_ANDROID.md. O `pubspec.lock` não é publicado como Artifact.

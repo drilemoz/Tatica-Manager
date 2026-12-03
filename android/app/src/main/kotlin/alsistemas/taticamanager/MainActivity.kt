@@ -1,8 +1,12 @@
-package com.taticamanager.tatica_manager
+package alsistemas.taticamanager
 
 import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -27,6 +31,42 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tatica_manager/updates").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "info" -> {
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+                        result.success(mapOf("abis" to Build.SUPPORTED_ABIS.toList(), "versionCode" to code,
+                            "directory" to File(filesDir, "updates").apply { mkdirs() }.absolutePath))
+                    }
+                    "install" -> {
+                        val root = File(filesDir, "updates").canonicalFile
+                        val file = File(call.argument<String>("path") ?: error("Arquivo ausente")).canonicalFile
+                        require(file.parentFile == root && file.isFile && file.extension == "apk")
+                        val archive = packageManager.getPackageArchiveInfo(file.absolutePath, 0) ?: error("APK inválido")
+                        val installed = packageManager.getPackageInfo(packageName, 0)
+                        val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+                        val installedCode = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else installed.versionCode.toLong()
+                        require(archive.packageName == packageName && archiveCode > installedCode) { "Pacote incompatível ou versão não superior" }
+                        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                            result.success("permission")
+                        } else {
+                            val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+                            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            })
+                            result.success("installer")
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (error: Exception) {
+                result.error("UPDATE_FAILED", error.message, null)
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "deviceInfo" -> result.success(buildDeviceInfo())

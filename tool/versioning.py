@@ -69,6 +69,8 @@ def sync_simple_files(data: dict) -> None:
         'displayName': data['displayName'],
         'version': version,
         'type': 'flutter',
+        'applicationId': 'alsistemas.taticamanager',
+        'publisher': 'AL Sistemas',
         'repository': data['repository'],
     })
     app_path.write_text(json.dumps(app, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
@@ -152,6 +154,8 @@ def verify(data: dict) -> None:
         app = json.loads(app_path.read_text(encoding='utf-8'))
         if app.get('version') != version:
             errors.append(f'app.json version={app.get("version")!r}; esperado {version!r}')
+        if app.get('applicationId') != 'alsistemas.taticamanager':
+            errors.append('applicationId incorreto em app.json')
         if app.get('type') != 'flutter':
             errors.append('app.json type deve ser flutter')
 
@@ -228,6 +232,10 @@ def verify(data: dict) -> None:
         text = android.read_text(encoding='utf-8')
         if not re.search(rf'versionCode\s*(?:=\s*|\s+){version_code}\b', text):
             errors.append(f'Android versionCode não está sincronizado em {android}')
+        if 'namespace = "alsistemas.taticamanager"' not in text or 'applicationId = "alsistemas.taticamanager"' not in text:
+            errors.append('Identidade Android incorreta')
+        if 'compileSdk = 36' not in text or 'targetSdk = 36' not in text:
+            errors.append('SDK Android deve ser 36')
         if data['android']['versionName'] not in text:
             errors.append(f'Android versionName não está sincronizado em {android}')
 

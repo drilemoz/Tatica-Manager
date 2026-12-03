@@ -36,7 +36,7 @@ void main() {
   });
 
   test('Android coleta última saída e exporta em Downloads/TaticaManager', () {
-    final native = File('android/app/src/main/kotlin/com/taticamanager/tatica_manager/MainActivity.kt').readAsStringSync();
+    final native = File('android/app/src/main/kotlin/alsistemas/taticamanager/MainActivity.kt').readAsStringSync();
     expect(native, contains('getHistoricalProcessExitReasons'));
     expect(native, contains('Thread.setDefaultUncaughtExceptionHandler'));
     expect(native, contains('MediaStore.Downloads'));

@@ -17,6 +17,7 @@ import '../career/manager_profile_screen.dart';
 import '../diagnostics/diagnostic_screen.dart';
 import 'audio_settings_screen.dart';
 import 'match_ball_picker.dart';
+import '../updates/update_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -43,7 +44,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             alignment: Alignment.topCenter,
             child: SizedBox(
               width: constraints.maxWidth - 20,
-              height: 710,
+              height: 756,
               child: Column(
                 children: [
                   _SettingsSection(
@@ -196,6 +197,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         title: 'Carreira atual',
                         subtitle: career.careerName,
                         onTap: () => _showCareerActions(career),
+                      ),
+                      _NavigationSettingRow(
+                        icon: Icons.system_update,
+                        title: 'Atualizações',
+                        subtitle: 'Verificar nova versão',
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateScreen())),
                       ),
                       _NavigationSettingRow(
                         icon: Icons.info_outline_rounded,
