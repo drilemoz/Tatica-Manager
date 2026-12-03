@@ -227,8 +227,10 @@ abstract final class CpuRecruitmentEngine {
     final shortage = need.currentDepth < need.minimumDepth;
     // Profundidade é contada por posição primária; um atleta apenas compatível
     // não resolve a carência numérica e provocava novas compras para a mesma vaga.
-    if (shortage) return player.primaryPosition == need.position &&
-        player.overall >= need.targetOverall - 8;
+    if (shortage) {
+      return player.primaryPosition == need.position &&
+          player.overall >= need.targetOverall - 8;
+    }
     if (player.overall >= max(need.targetOverall - 4, need.bestOverall + 2)) {
       return true;
     }

@@ -67,8 +67,11 @@ abstract final class PreContractEngine {
     final result = ContractEngine.negotiate(player: player,
       proposal: ContractProposal(salary: salary, years: years),
       season: state.season, clubMoney: available);
-    if (!result.accepted) throw StateError(result.requiredSalary == null ? result.message :
-      '${result.message} Salário mínimo: R\$ ${result.requiredSalary}.');
+    if (!result.accepted) {
+      throw StateError(result.requiredSalary == null
+          ? result.message
+          : '${result.message} Salário mínimo: R\$ ${result.requiredSalary}.');
+    }
     final bonus = result.signingCost;
     final projectedPayroll = buyer.payroll + state.pendingPreContractPayroll(buyer.id) + salary;
     if (available - bonus < projectedPayroll * 3) {

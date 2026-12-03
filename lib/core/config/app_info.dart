@@ -7,11 +7,20 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.175';
+  static const String version = '0.1.1.176';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(
+      version: '0.1.1.176',
+      title: 'Correção da análise estática',
+      changes: [
+        'Corrige seis ocorrências de blocos condicionais sem chaves.',
+        'Preserva as regras de contratos e do mercado CPU.',
+        'Mantém a análise estática obrigatória no workflow Android.',
+      ],
+    ),
     ReleaseNote(
       version: '0.1.1.175',
       title: 'Auditoria do mercado e integração financeira',

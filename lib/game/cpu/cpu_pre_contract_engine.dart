@@ -45,7 +45,9 @@ abstract final class CpuPreContractEngine {
     }
     for (final agreement in state.preContracts) {
       if (!agreement.pending || agreement.toClubId != club.id ||
-          agreement.startSeason != nextSeason) continue;
+          agreement.startSeason != nextSeason) {
+        continue;
+      }
       for (final other in state.clubs) {
         for (final p in other.squad) {
           if (p.id == agreement.playerId) players[p.id] = p;
@@ -79,7 +81,9 @@ abstract final class CpuPreContractEngine {
       final buyer = next.clubs.firstWhere((c) => c.id == initial.id);
       if (!MarketCareerEngine.hasSquadSpace(next, buyer) ||
           next.preContracts.where((a) => a.toClubId == buyer.id &&
-              a.startSeason == next.season + 1).length >= maxPerClubSeason) continue;
+              a.startSeason == next.season + 1).length >= maxPerClubSeason) {
+        continue;
+      }
       final needs = CpuSquadNeedsEngine.assess(projectedSquad(next, buyer));
       if (needs.isEmpty) continue;
       final spendable = CpuFinancialEngine.spendableClub(buyer,
@@ -107,7 +111,9 @@ abstract final class CpuPreContractEngine {
           // Luvas são despesa contratual, não taxa de transferência.
           if (!CpuFinancialEngine.canAfford(buyer: spendable.copyWith(
               money: spendable.money - salary * 2), need: need, player: player,
-              fee: 0, salary: salary)) continue;
+              fee: 0, salary: salary)) {
+            continue;
+          }
           try {
             next = PreContractEngine.signForClub(next, player.id, buyerId: buyer.id,
               salary: salary, years: CpuRecruitmentEngine.contractYears(player));

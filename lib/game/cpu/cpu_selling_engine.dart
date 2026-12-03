@@ -120,7 +120,9 @@ abstract final class CpuSellingEngine {
     // Rejuvenescimento somente quando existe reposição de nível equivalente.
     if (player.age >= 30 && remainingDepth >= minimumDepth &&
         replacementOverall >= player.overall && averageSalary > 0 &&
-        player.salary > averageSalary) score += 16;
+        player.salary > averageSalary) {
+      score += 16;
+    }
     if (financialPressure) {
       score += 28;
       score += min(20, player.marketValue ~/ 4_000_000);
