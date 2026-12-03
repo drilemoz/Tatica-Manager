@@ -142,11 +142,35 @@ jobs:
       - name: Validar os quatro APKs e gerar update.json
         run: python3 tool/release_apks.py "$ANDROID_HOME/build-tools/36.0.0/aapt" "$ANDROID_HOME/build-tools/36.0.0/apksigner"
 
-      - name: Upload dos quatro APKs
+      - name: Upload APK armeabi-v7a
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: TaticaManager-${{ steps.version.outputs.release }}-APKs
-          path: dist/*.apk
+          name: TaticaManager-${{ steps.version.outputs.release }}-armeabi-v7a
+          path: dist/TaticaManager-armeabi-v7a.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload APK arm64-v8a
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: TaticaManager-${{ steps.version.outputs.release }}-arm64-v8a
+          path: dist/TaticaManager-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload APK x86_64
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: TaticaManager-${{ steps.version.outputs.release }}-x86_64
+          path: dist/TaticaManager-x86_64.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload APK universal
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: TaticaManager-${{ steps.version.outputs.release }}-universal
+          path: dist/TaticaManager-universal.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -173,7 +197,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: TaticaManager-${{ needs.android.outputs.release }}-APKs
+          pattern: TaticaManager-${{ needs.android.outputs.release }}-*
+          merge-multiple: true
           path: dist
       - uses: actions/download-artifact@v8
         with:

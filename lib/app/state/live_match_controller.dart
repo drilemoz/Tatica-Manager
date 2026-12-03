@@ -495,10 +495,12 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
     }
 
     final userAvailabilityBefore = career.userClub.squad;
+    final financeTransactions = [...career.finances];
     for (final result in results) {
       final resultFixture = fixtures.firstWhere(
         (fixture) => fixture.id == result.fixtureId,
       );
+      if (resultFixture.played) continue;
       fixtures = fixtures
           .map(
             (fixture) => fixture.id == result.fixtureId
@@ -523,6 +525,14 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
             resultFixture.competitionId == career.primaryCompetitionId,
       );
       clubs = impact.clubs;
+      final finance = FinanceEngine.settlePlayedFixture(
+        career: career,
+        clubs: clubs,
+        fixtures: fixtures,
+        fixture: resultFixture,
+      );
+      clubs = finance.clubs;
+      financeTransactions.addAll(finance.transactions);
       final updatedState = competitionState.copyWith(
         playerStats: impact.competitionPlayerStats,
         playerDiscipline: impact.competitionPlayerDiscipline,
@@ -539,26 +549,6 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
       clubs: clubs,
       fixtures: fixtures,
     );
-    final liveCompetitionState = competitionStates.firstWhere(
-      (item) => item.competitionId == live.fixture.competitionId,
-    );
-    final primaryState = competitionStates.firstWhere(
-      (item) => item.competitionId == career.primaryCompetitionId,
-    );
-    final livePosition = liveCompetitionState.standings.indexWhere(
-          (standing) => standing.clubId == career.userClubId,
-        ) +
-        1;
-    final primaryPosition = primaryState.standings.indexWhere(
-          (standing) => standing.clubId == career.userClubId,
-        ) +
-        1;
-    final tablePosition = livePosition > 0
-        ? livePosition
-        : primaryPosition > 0
-            ? primaryPosition
-            : 1;
-
     final userAvailabilityAfter = clubs
         .firstWhere((club) => club.id == career.userClubId)
         .squad;
@@ -569,29 +559,7 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
       clubId: career.userClubId,
     );
 
-    final userHome = live.fixture.homeClubId == career.userClubId;
-    final userClub = clubs.firstWhere((club) => club.id == career.userClubId);
     final primaryMatch = live.fixture.competitionId == career.primaryCompetitionId;
-    final finance = primaryMatch
-        ? FinanceEngine.settleUserRound(
-            club: userClub,
-            fixture: live.fixture,
-            season: career.season,
-            round: round,
-            home: userHome,
-            tablePosition: max(1, tablePosition),
-            roundsPerSeason: career.totalUserRounds,
-          )
-        : FinanceEngine.settleAdditionalCompetitionMatch(
-            club: userClub,
-            fixture: live.fixture,
-            season: career.season,
-            home: userHome,
-            tablePosition: max(1, tablePosition),
-          );
-    clubs = clubs
-        .map((club) => club.id == userClub.id ? finance.club : club)
-        .toList(growable: false);
 
     var freeAgents = career.freeAgents;
     var marketEvents = <CareerEvent>[];
@@ -633,7 +601,7 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
       competitionStates: competitionStates,
       starterIds: live.userStarterIds,
       tactic: live.userTactic,
-      finances: [...career.finances, ...finance.transactions],
+      finances: financeTransactions,
       news: retainedNews.recent,
       newsArchive: retainedNews.archive,
       matchHistory: [...career.matchHistory, live.result],

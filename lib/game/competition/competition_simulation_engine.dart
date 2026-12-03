@@ -2,6 +2,7 @@ import '../../domain/match/match_models.dart';
 import '../../domain/season/career_state.dart';
 import '../../domain/season/competition_state.dart';
 import '../../domain/season/league_loading.dart';
+import '../finance/finance_engine.dart';
 import '../league/cpu_fixture_resolver.dart';
 import '../league/live_round_simulator.dart';
 import '../lineup/lineup_engine.dart';
@@ -38,6 +39,7 @@ abstract final class CompetitionSimulationEngine {
     var clubs = [...state.clubs];
     var fixtures = [...state.fixtures];
     var competitionStates = [...state.competitionStates];
+    final financeTransactions = [...state.finances];
 
     for (final fixture in pending) {
       final homeIndex = clubs.indexWhere((club) => club.id == fixture.homeClubId);
@@ -110,6 +112,14 @@ abstract final class CompetitionSimulationEngine {
             fixture.competitionId == state.primaryCompetitionId,
       );
       clubs = impact.clubs;
+      final finance = FinanceEngine.settlePlayedFixture(
+        career: state,
+        clubs: clubs,
+        fixtures: fixtures,
+        fixture: fixture,
+      );
+      clubs = finance.clubs;
+      financeTransactions.addAll(finance.transactions);
       competitionStates = _replaceState(
         competitionStates,
         competitionState.copyWith(
@@ -128,6 +138,7 @@ abstract final class CompetitionSimulationEngine {
       clubs: clubs,
       fixtures: fixtures,
       competitionStates: competitionStates,
+      finances: financeTransactions,
     );
   }
 

@@ -11,7 +11,7 @@ O único workflow continua em `.github/workflows/flutter-ci.yml`, com nome **Ger
 - `TaticaManager-x86_64.apk`: x86 64 bits.
 - `TaticaManager-universal.apk`: as três arquiteturas.
 
-Os quatro APKs ficam nos Artifacts. Somente main, sem PR, com os quatro Secrets de assinatura, publica `v<VERSION>` no GitHub Releases com os APKs e `update.json`. Não sobrescreva uma release: incremente VERSION e build. A build recebe `github.repository` por `--dart-define=UPDATE_REPOSITORY=...`; localmente o padrão é adriedsonlemoz/Tatica-Manager. O repositório de distribuição deve ser público para acesso anônimo.
+Cada APK fica em um Artifact independente, nomeado com a versão e a ABI. O job de publicação baixa e reúne os quatro Artifacts. Somente main, sem PR, com os quatro Secrets de assinatura, publica `v<VERSION>` no GitHub Releases com os APKs e `update.json`. Não sobrescreva uma release: incremente VERSION e build. A build recebe `github.repository` por `--dart-define=UPDATE_REPOSITORY=...`; localmente o padrão é adriedsonlemoz/Tatica-Manager. O repositório de distribuição deve ser público para acesso anônimo.
 
 ## Central de atualização
 

@@ -49,7 +49,12 @@ void main() {
     expect(workflow, contains('esta build usará temporariamente a chave debug do runner'));
     expect(appGradle, contains('signingConfigs.getByName("debug")'));
     expect(workflow, contains('GRADLE_OPTS: -Dorg.gradle.vfs.watch=false'));
-    expect(workflow, contains('Upload dos quatro APKs'));
+    for (final abi in ['armeabi-v7a', 'arm64-v8a', 'x86_64', 'universal']) {
+      expect(workflow, contains('Upload APK $abi'));
+      expect(workflow, contains('path: dist/TaticaManager-$abi.apk'));
+    }
+    expect(workflow, contains('merge-multiple: true'));
+    expect(workflow, isNot(contains('path: dist/*.apk')));
     expect(workflow, contains('tool/release_apks.py'));
     expect(appGradle, contains('applicationId = "alsistemas.taticamanager"'));
     expect(appGradle, contains('compileSdk = 36'));

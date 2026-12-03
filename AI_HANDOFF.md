@@ -8,14 +8,18 @@
 - **Produto:** Tática Manager
 - **Repositório oficial:** https://github.com/adriedsonlemoz/Tatica-Manager
 - **Stack:** Flutter + Dart, Riverpod, SQLite (`sqflite`) e Flame para a representação 2D da partida
-- **Release deste handoff:** `0.1.1.151`
-- **Android versionCode:** `152`
+- **Release deste handoff:** `0.1.1.152`
+- **Android versionCode:** `153`
 - **Orientação:** somente retrato
 - **Objetivo:** jogo de gestão de futebol com carreira de várias temporadas; a base atual possui liga nacional de 20 clubes, mas os sistemas devem permanecer preparados para múltiplas ligas, além de mercado, contratos, finanças, táticas, escalação e partida 2D.
 
 
 
 
+
+## Estado funcional da release 0.1.1.152
+
+Artifacts separados por ABI e reunidos apenas no job de publicação. FinanceEngine.settlePlayedFixture aplica as regras existentes a ambos os clubes em jogos novos, nos fluxos ao vivo e de calendário CPU; somente os lançamentos do clube acompanhado entram no livro-caixa atual. Não recalcula jogos antigos. Salários ainda por rodada, sem alteração de schema ou do motor de partida. Testes Flutter e CI pendentes.
 
 ## Estado funcional da release 0.1.1.151
 
@@ -1205,12 +1209,12 @@ Arquivos relevantes:
 Para esta release:
 
 ```text
-release/versionName: 0.1.1.151
-versionCode:         152
-pubspec:             0.1.1+152
+release/versionName: 0.1.1.152
+versionCode:         153
+pubspec:             0.1.1+153
 ```
 
-A próxima alteração/entrega normalmente deve virar `0.1.1.152` e usar um `versionCode` maior que 152.
+A próxima alteração/entrega normalmente deve virar `0.1.1.153` e usar um `versionCode` maior que 153.
 
 Nunca altere somente o nome do ZIP para simular uma versão nova.
 
@@ -1238,7 +1242,7 @@ version verify
 → flutter test
 → flutter build apk --release
 → validação do versionName/versionCode do APK
-→ upload dos quatro APKs como Artifact
+→ upload dos quatro APKs em Artifacts independentes
 → publicação dos quatro APKs e update.json no Releases apenas na main assinada
 ```
 
@@ -1247,7 +1251,7 @@ Uma alteração não deve ser chamada de concluída se `analyze`, `test` ou `bui
 
 ### Lockfile
 
-`flutter pub get` pode gerar/atualizar `pubspec.lock` dentro do workspace de build. Esse arquivo faz parte da resolução de dependências do projeto, mas **não deve ser publicado como Artifact**. O GitHub Actions publica os quatro APKs como Artifact; update.json acompanha apenas a distribuição oficial no Releases.
+`flutter pub get` pode gerar/atualizar `pubspec.lock` dentro do workspace de build. Esse arquivo faz parte da resolução de dependências do projeto, mas **não deve ser publicado como Artifact**. O GitHub Actions publica os quatro APKs em Artifacts independentes; update.json acompanha apenas a distribuição oficial no Releases.
 
 ## Testes existentes
 

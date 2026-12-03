@@ -25,4 +25,4 @@ APKs produzidos antes da chave persistente podem ter assinatura diferente. Por i
 
 Depois que uma versão assinada pela chave persistente estiver instalada, as próximas versões assinadas pela mesma chave e com `versionCode` maior poderão atualizar por cima, preservando banco SQLite e saves.
 
-O CI gera quatro APKs como Artifact. Sem os quatro Secrets não publica GitHub Releases nem atualização oficial. Com os Secrets, na main publica os quatro APKs e update.json. Consulte DISTRIBUICAO_ANDROID.md. O `pubspec.lock` não é publicado como Artifact.
+O CI gera quatro APKs em Artifacts independentes. Sem os quatro Secrets não publica GitHub Releases nem atualização oficial. Com os Secrets, na main publica os quatro APKs e update.json. Consulte DISTRIBUICAO_ANDROID.md. O `pubspec.lock` não é publicado como Artifact.

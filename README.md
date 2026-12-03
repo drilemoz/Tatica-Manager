@@ -4,8 +4,8 @@ Reconstrução do Tática Manager em Flutter + Dart, com foco mobile-first, modo
 
 Repositório oficial: https://github.com/adriedsonlemoz/Tatica-Manager
 
-**Release atual:** `0.1.1.151`
-**Android versionCode:** `152`
+**Release atual:** `0.1.1.152`
+**Android versionCode:** `153`
 
 ## Fonte oficial de versão
 
@@ -13,15 +13,21 @@ A versão visível da release é definida pelo arquivo `VERSION`. O `tool/versio
 
 Arquivos de identificação/versionamento incluídos no projeto:
 
-- `VERSION` — fonte canônica da versão visível (`0.1.1.151`);
+- `VERSION` — fonte canônica da versão visível (`0.1.1.152`);
 - `app.json` — identidade externa do aplicativo;
-- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+152`);
-- Android — plataforma versionada no repositório, com `versionName 0.1.1.151` e `versionCode 152`;
+- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+153`);
+- Android — plataforma versionada no repositório, com `versionName 0.1.1.152` e `versionCode 153`;
 - iOS — catálogo `AppIcon.appiconset` com todos os tamanhos já versionado; a estrutura Xcode completa será sincronizada quando a plataforma iOS for adicionada;
 - GitHub Actions — valida a versão embutida no APK antes de publicar o Artifact.
 
-> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.151`, o pubspec é `0.1.1+152`; a próxima entrega normalmente será `0.1.1.152`.
+> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.152`, o pubspec é `0.1.1+153`; a próxima entrega normalmente será `0.1.1.153`.
 
+
+## Artifacts independentes e economia — 0.1.1.152
+
+- Um Artifact por ABI; download individual, inclusive sem assinatura persistente.
+- Finanças de partidas processadas para mandante e visitante, incluindo CPU; datas reais do calendário.
+- Sem retroatividade ou alteração de schema. Salários ainda por rodada e livro-caixa detalhado apenas do clube acompanhado.
 
 ## Correção do workflow 105 — 0.1.1.151
 
@@ -581,7 +587,7 @@ python3 tool/versioning.py sync
 python3 tool/versioning.py verify
 ```
 
-O workflow Gerar APK valida cada arquitetura, versão e assinatura. Publica quatro APKs como Artifact e, na main assinada, os quatro APKs e `update.json` no GitHub Releases. Consulte `docs/DISTRIBUICAO_ANDROID.md`.
+O workflow Gerar APK valida cada arquitetura, versão e assinatura. Publica quatro APKs em Artifacts independentes e, na main assinada, os quatro APKs e `update.json` no GitHub Releases. Consulte `docs/DISTRIBUICAO_ANDROID.md`.
 
 
 ## Fluxo de substituições em lote — 0.1.1.84
