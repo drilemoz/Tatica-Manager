@@ -48,7 +48,7 @@ def verify_sources() -> None:
     require_png(base / 'icon-full.png', 1254, alpha=False)
     require_png(base / 'icon-foreground.png', 1254, alpha=True)
     require_png(base / 'icon-background.png', 1254, alpha=False)
-    require_png(ROOT / 'assets/brand/tatica-manager-icon.png', 1024, alpha=False)
+    require_png(ROOT / 'assets/brand/tatica-manager-icon.png', 512, alpha=False)
 
 
 def verify_android() -> None:

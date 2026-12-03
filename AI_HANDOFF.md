@@ -8,14 +8,22 @@
 - **Produto:** Tática Manager
 - **Repositório oficial:** https://github.com/adriedsonlemoz/Tatica-Manager
 - **Stack:** Flutter + Dart, Riverpod, SQLite (`sqflite`) e Flame para a representação 2D da partida
-- **Release deste handoff:** `0.1.1.156`
-- **Android versionCode:** `157`
+- **Release deste handoff:** `0.1.1.158`
+- **Android versionCode:** `159`
 - **Orientação:** somente retrato
 - **Objetivo:** jogo de gestão de futebol com carreira de várias temporadas; a base atual possui liga nacional de 20 clubes, mas os sistemas devem permanecer preparados para múltiplas ligas, além de mercado, contratos, finanças, táticas, escalação e partida 2D.
 
 
 
 
+
+## Estado funcional da release 0.1.1.158
+
+Corrige os dois lints do workflow 108. Renovações da CPU preservam três folhas mensais após as luvas e compromissos; atletas emprestados não são renovados pelo clube receptor. Concilia diariamente a verba de transferências de todos os clubes com o caixa livre, preservando a parcela já reservada para propostas abertas. Sem alterar saldo, obrigações, schema ou motor de partidas. Testes de regressão adicionados; Flutter/Android ainda pendentes.
+
+## Estado funcional da release 0.1.1.157
+
+Base comunitária experimental Brasileirão 2026 integrada como opção explícita no editor padrão (20 clubes, 480 atletas, atributos e valores simulados, sem escudos reais ou técnicos reais). Mantém banco fictício original e saves existentes; exige confirmação e salvar. Músicas OGG reduzidas, 15 locuções em OGG mono, ícone de interface 512 px, artes-fonte e efeitos de campo WAV preservados. Conciliação diária de verbas departamentais com caixa livre; reduz limites proporcionalmente sem cancelar obrigações nem repor verbas automaticamente. Flutter/Android ainda pendentes.
 
 ## Estado funcional da release 0.1.1.156
 
@@ -1225,12 +1233,12 @@ Arquivos relevantes:
 Para esta release:
 
 ```text
-release/versionName: 0.1.1.156
-versionCode:         157
-pubspec:             0.1.1+157
+release/versionName: 0.1.1.158
+versionCode:         159
+pubspec:             0.1.1+159
 ```
 
-A próxima alteração/entrega normalmente deve virar `0.1.1.157` e usar um `versionCode` maior que 157.
+A próxima alteração/entrega normalmente deve virar `0.1.1.159` e usar um `versionCode` maior que 159.
 
 Nunca altere somente o nome do ZIP para simular uma versão nova.
 

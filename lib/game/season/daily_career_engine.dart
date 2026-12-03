@@ -72,6 +72,7 @@ abstract final class DailyCareerEngine {
     if (managerAdvance.event != null) events.add(managerAdvance.event!);
 
     next = ClubAdministrationEngine.advanceDay(next);
+    next = MarketCareerEngine.reconcileTransferBudgets(next);
     if (next.managerEmployed) {
       final free = MarketCareerEngine.availableCash(next, next.userClubId);
       final beforeFree = MarketCareerEngine.availableCash(state, next.userClubId);

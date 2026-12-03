@@ -611,6 +611,38 @@ void main() {
     );
   });
 
+  test('CPU não renova se as luvas comprometerem a folha do elenco', () {
+    final career = _career('cpu-renew-runway');
+    final base = career.clubs[1];
+    final original = base.squad.first;
+    final expiring = original.copyWith(
+      age: 31,
+      overall: base.reputation,
+      contract: original.contract.copyWith(
+        salary: 10000, endSeason: career.season,
+      ),
+    );
+    final cpu = base.copyWith(
+      squad: [
+        for (final player in base.squad)
+          if (player.id == original.id) expiring else player,
+      ],
+    );
+    final constrained = cpu.copyWith(money: cpu.payroll * 2);
+    final result = CpuManagerEngine.runRound(
+      clubs: [career.userClub, constrained],
+      freeAgents: const [],
+      userClubId: career.userClubId,
+      season: career.season,
+      round: 1,
+      currentDate: DateTime(career.season, 5, 15),
+    );
+    final updated = result.clubs.last;
+    final player = updated.squad.firstWhere((p) => p.id == original.id);
+    expect(player.contract.endSeason, career.season);
+    expect(updated.money, constrained.money);
+  });
+
   test('CPU responde contraproposta de renovação pelo ContractEngine', () {
     final career = _career('cpu-renew-counter');
     final cpuBase = career.clubs[1];

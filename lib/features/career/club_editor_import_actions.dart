@@ -13,35 +13,7 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
         await file.readAsBytes(),
         fileName: file.name,
       );
-      final normalized = ClubIdentityEngine.normalizeAndValidatePack(
-        decoded,
-        expectedIds: _pack!.clubs.map((item) => item.clubId),
-        fallbackPack: _pack,
-      );
-      if (!widget.editsDefaultPack) {
-        final currentIds = _allPlayerIds(_pack!);
-        final importedIds = _allPlayerIds(normalized);
-        if (currentIds.length != importedIds.length || !currentIds.every(importedIds.contains)) {
-          throw const FormatException(
-            'Esta carreira só aceita bancos que preservem exatamente os IDs atuais dos jogadores.',
-          );
-        }
-      }
-      if (!mounted) return;
-      final confirmed = await _confirmFullPackImport(normalized);
-      if (confirmed != true || !mounted) return;
-      _updateEditorState(() {
-        _pack = normalized;
-        _dirty = true;
-        _error = null;
-      });
-      final playerCount = _allPlayerIds(normalized).length;
-      final logoCount = normalized.clubs.where((club) => club.iconBase64?.isNotEmpty == true).length;
-      await showEditorNotice(
-        context,
-        title: 'Pacote carregado',
-        message: '“${normalized.name}” está pronto para revisão. Foram carregados ${normalized.clubs.length} clubes, $playerCount jogadores, ${normalized.managers?.length ?? 0} técnicos e $logoCount escudos. Toque em Salvar alterações quando terminar.',
-      );
+      await _previewImportedPack(decoded);
     } catch (error, stack) {
       await DiagnosticService.instance.record(
         'EDITOR_PACK_IMPORT_ERROR',
@@ -52,6 +24,59 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
       if (!mounted) return;
       _updateEditorState(() => _error = _ClubEditorScreenState._friendlyError(error));
     }
+  }
+
+  Future<void> _importBundledPack() async {
+    if (!widget.editsDefaultPack || _pack == null || _saving) return;
+    try {
+      final data = await rootBundle.load('assets/data/brasileirao_2026.tmpack');
+      if (!mounted) return;
+      final decoded = ClubPackImporter.decodeBytes(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        fileName: 'brasileirao_2026.tmpack',
+      );
+      await _previewImportedPack(decoded);
+    } catch (error, stack) {
+      await DiagnosticService.instance.record(
+        'EDITOR_BUNDLED_PACK_IMPORT_ERROR', error, stack,
+        'Falha ao importar a base comunitária incluída no jogo.',
+      );
+      if (!mounted) return;
+      _updateEditorState(() => _error = _ClubEditorScreenState._friendlyError(error));
+    }
+  }
+
+  Future<void> _previewImportedPack(ClubIdentityPack decoded) async {
+    if (!mounted || _pack == null) return;
+    final normalized = ClubIdentityEngine.normalizeAndValidatePack(
+      decoded,
+      expectedIds: _pack!.clubs.map((item) => item.clubId),
+      fallbackPack: _pack,
+    );
+    if (!widget.editsDefaultPack) {
+      final currentIds = _allPlayerIds(_pack!);
+      final importedIds = _allPlayerIds(normalized);
+      if (currentIds.length != importedIds.length || !currentIds.every(importedIds.contains)) {
+        throw const FormatException(
+          'Esta carreira só aceita bancos que preservem exatamente os IDs atuais dos jogadores.',
+        );
+      }
+    }
+    if (!mounted) return;
+    final confirmed = await _confirmFullPackImport(normalized);
+    if (confirmed != true || !mounted) return;
+    _updateEditorState(() {
+      _pack = normalized;
+      _dirty = true;
+      _error = null;
+    });
+    final playerCount = _allPlayerIds(normalized).length;
+    final logoCount = normalized.clubs.where((club) => club.iconBase64?.isNotEmpty == true).length;
+    await showEditorNotice(
+      context,
+      title: 'Pacote carregado',
+      message: '“${normalized.name}” está pronto para revisão. Foram carregados ${normalized.clubs.length} clubes, $playerCount jogadores, ${normalized.managers?.length ?? 0} técnicos e $logoCount escudos. Toque em Salvar alterações quando terminar.',
+    );
   }
 
   Future<bool?> _confirmFullPackImport(ClubIdentityPack pack) {

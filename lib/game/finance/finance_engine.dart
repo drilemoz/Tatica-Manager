@@ -148,7 +148,9 @@ abstract final class FinanceEngine {
     final ids = <String>{for (final f in fixtures) ...[f.homeClubId, f.awayClubId]};
     final participants = state.clubs.where((c) => ids.contains(c.id)).toList();
     if (participants.length != 20 || fixtures.length != 380 ||
-        participants.length != ids.length) return state;
+        participants.length != ids.length) {
+      return state;
+    }
     final standings = LeagueEngine.rebuildStandings(participants, fixtures);
     if (standings.any((row) => row.played != 38)) return state;
     final awards = <String, int>{

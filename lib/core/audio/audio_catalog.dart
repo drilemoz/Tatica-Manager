@@ -166,21 +166,21 @@ abstract final class AudioCatalog {
   };
 
   static const voiceAssets = {
-    MatchVoiceCue.kickoff: 'assets/audio/voice/kickoff.wav',
-    MatchVoiceCue.halftime: 'assets/audio/voice/halftime.wav',
-    MatchVoiceCue.secondHalf: 'assets/audio/voice/second_half.wav',
-    MatchVoiceCue.fulltime: 'assets/audio/voice/fulltime.wav',
-    MatchVoiceCue.goalHome: 'assets/audio/voice/goal_home.wav',
-    MatchVoiceCue.goalAway: 'assets/audio/voice/goal_away.wav',
-    MatchVoiceCue.yellowCard: 'assets/audio/voice/yellow_card.wav',
-    MatchVoiceCue.redCard: 'assets/audio/voice/red_card.wav',
-    MatchVoiceCue.foul: 'assets/audio/voice/foul.wav',
-    MatchVoiceCue.substitution: 'assets/audio/voice/substitution.wav',
-    MatchVoiceCue.save: 'assets/audio/voice/save.wav',
-    MatchVoiceCue.woodwork: 'assets/audio/voice/woodwork.wav',
-    MatchVoiceCue.penalty: 'assets/audio/voice/penalty.wav',
-    MatchVoiceCue.penaltySaved: 'assets/audio/voice/penalty_saved.wav',
-    MatchVoiceCue.injury: 'assets/audio/voice/injury.wav',
+    MatchVoiceCue.kickoff: 'assets/audio/voice/kickoff.ogg',
+    MatchVoiceCue.halftime: 'assets/audio/voice/halftime.ogg',
+    MatchVoiceCue.secondHalf: 'assets/audio/voice/second_half.ogg',
+    MatchVoiceCue.fulltime: 'assets/audio/voice/fulltime.ogg',
+    MatchVoiceCue.goalHome: 'assets/audio/voice/goal_home.ogg',
+    MatchVoiceCue.goalAway: 'assets/audio/voice/goal_away.ogg',
+    MatchVoiceCue.yellowCard: 'assets/audio/voice/yellow_card.ogg',
+    MatchVoiceCue.redCard: 'assets/audio/voice/red_card.ogg',
+    MatchVoiceCue.foul: 'assets/audio/voice/foul.ogg',
+    MatchVoiceCue.substitution: 'assets/audio/voice/substitution.ogg',
+    MatchVoiceCue.save: 'assets/audio/voice/save.ogg',
+    MatchVoiceCue.woodwork: 'assets/audio/voice/woodwork.ogg',
+    MatchVoiceCue.penalty: 'assets/audio/voice/penalty.ogg',
+    MatchVoiceCue.penaltySaved: 'assets/audio/voice/penalty_saved.ogg',
+    MatchVoiceCue.injury: 'assets/audio/voice/injury.ogg',
   };
 
   static MatchAudioCue? cueForEvent(MatchEvent event) => switch (event.type) {

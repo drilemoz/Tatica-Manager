@@ -76,7 +76,7 @@ void main() {
     _expectPng('assets/brand/launcher/icon-full.png', 1254, alpha: false);
     _expectPng('assets/brand/launcher/icon-foreground.png', 1254, alpha: true);
     _expectPng('assets/brand/launcher/icon-background.png', 1254, alpha: false);
-    _expectPng('assets/brand/tatica-manager-icon.png', 1024, alpha: false);
+    _expectPng('assets/brand/tatica-manager-icon.png', 512, alpha: false);
     expect(File('assets/brand/launcher/source-hashes.json').existsSync(), isTrue);
   });
 }

@@ -4,8 +4,8 @@ Reconstrução do Tática Manager em Flutter + Dart, com foco mobile-first, modo
 
 Repositório oficial: https://github.com/adriedsonlemoz/Tatica-Manager
 
-**Release atual:** `0.1.1.156`
-**Android versionCode:** `157`
+**Release atual:** `0.1.1.158`
+**Android versionCode:** `159`
 
 ## Fonte oficial de versão
 
@@ -13,15 +13,23 @@ A versão visível da release é definida pelo arquivo `VERSION`. O `tool/versio
 
 Arquivos de identificação/versionamento incluídos no projeto:
 
-- `VERSION` — fonte canônica da versão visível (`0.1.1.156`);
+- `VERSION` — fonte canônica da versão visível (`0.1.1.158`);
 - `app.json` — identidade externa do aplicativo;
-- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+157`);
-- Android — plataforma versionada no repositório, com `versionName 0.1.1.156` e `versionCode 157`;
+- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+159`);
+- Android — plataforma versionada no repositório, com `versionName 0.1.1.158` e `versionCode 159`;
 - iOS — catálogo `AppIcon.appiconset` com todos os tamanhos já versionado; a estrutura Xcode completa será sincronizada quando a plataforma iOS for adicionada;
 - GitHub Actions — valida a versão embutida no APK antes de publicar o Artifact.
 
-> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.156`, o pubspec é `0.1.1+157`; a próxima entrega normalmente será `0.1.1.157`.
+> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.158`, o pubspec é `0.1.1+159`; a próxima entrega normalmente será `0.1.1.159`.
 
+
+## Correções do CI e proteção de caixa — 0.1.1.158
+
+Corrige os dois lints do workflow 108. Renovações da CPU preservam três folhas mensais após as luvas e compromissos; atletas emprestados não são renovados pelo clube receptor. Concilia diariamente a verba de transferências de todos os clubes com o caixa livre, preservando a parcela já reservada para propostas abertas. Sem alterar saldo, obrigações, schema ou motor de partidas. Testes de regressão adicionados; Flutter/Android ainda pendentes.
+
+## Base opcional e otimização — 0.1.1.157
+
+Base comunitária experimental Brasileirão 2026 integrada como opção explícita no editor padrão (20 clubes, 480 atletas, atributos e valores simulados, sem escudos reais ou técnicos reais). Mantém banco fictício original e saves existentes; exige confirmação e salvar. Músicas OGG reduzidas, 15 locuções em OGG mono, ícone de interface 512 px, artes-fonte e efeitos de campo WAV preservados. Conciliação diária de verbas departamentais com caixa livre; reduz limites proporcionalmente sem cancelar obrigações nem repor verbas automaticamente. Flutter/Android ainda pendentes.
 
 ## Premiações e receitas variáveis — 0.1.1.156
 

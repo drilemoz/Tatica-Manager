@@ -81,9 +81,11 @@ void main() {
       parentClubId: parent.id, endsAt: state.currentDate,
     ));
     final before = state.copyWith(clubs: state.clubs.map((club) {
-      if (club.id == parent.id) return club.copyWith(
-        squad: club.squad.where((item) => item.id != player.id).toList(),
-      );
+      if (club.id == parent.id) {
+        return club.copyWith(
+          squad: club.squad.where((item) => item.id != player.id).toList(),
+        );
+      }
       if (club.id == borrower.id) return club.copyWith(squad: [...club.squad, loaned]);
       return club;
     }).toList());

@@ -457,7 +457,44 @@ abstract final class ClubAdministrationEngine {
       currentDate: prepared.currentDate,
     );
     final club = prepared.userClub.copyWith(stadium: stadium);
-    return prepared.copyWith(clubs: _replaceUserClub(prepared, club));
+    return reconcileBudgets(
+      prepared.copyWith(clubs: _replaceUserClub(prepared, club)),
+    );
+  }
+
+  /// Reduz limites departamentais quando o caixa livre cai, sem criar dinheiro
+  /// ou cancelar obrigações já assumidas. Não repõe verbas automaticamente.
+  static CareerState reconcileBudgets(CareerState state) {
+    if (!state.managerEmployed) return state;
+    final plan = state.clubAdministration.budgetPlan;
+    if (!plan.isConfigured || plan.clubId != state.userClubId ||
+        plan.season != state.season) return state;
+    final club = state.userClub;
+    final free = max(0, MarketCareerEngine.availableCash(state, club.id));
+    final reserved = MarketCareerEngine.reservedTransferBudget(state, club.id);
+    final committed = min(max(0, club.transferBudget), reserved);
+    final discretionaryTransfer = max(0, club.transferBudget - committed);
+    final requested = <ClubDepartment, int>{
+      for (final department in ClubDepartment.values)
+        department: department == ClubDepartment.transfers
+            ? discretionaryTransfer
+            : max(0, plan.forDepartment(department)),
+    };
+    final total = requested.values.fold<int>(0, (sum, value) => sum + value);
+    final available = <ClubDepartment, int>{
+      for (final department in ClubDepartment.values)
+        department: total > free
+            ? (requested[department]! * free) ~/ total
+            : requested[department]!,
+    };
+    final transfer = available[ClubDepartment.transfers]! + committed;
+    available[ClubDepartment.transfers] = transfer;
+    return state.copyWith(
+      clubs: _replaceUserClub(state, club.copyWith(transferBudget: transfer)),
+      clubAdministration: state.clubAdministration.copyWith(
+        budgetPlan: plan.copyWith(available: available),
+      ),
+    );
   }
 
   static CareerState expireProposals(CareerState state) {

@@ -723,6 +723,23 @@ abstract final class MarketCareerEngine {
   }) => state.clubs.firstWhere((club) => club.id == clubId).money -
       reservedCash(state, clubId, excludingNegotiationId: excludingNegotiationId);
 
+  /// Reduce transfer authorizations to cash still available after commitments.
+  /// Open proposals already included in the budget retain their reserved share.
+  /// This never increases an authorization or changes cash or obligations.
+  static CareerState reconcileTransferBudgets(CareerState state) {
+    var changed = false;
+    final clubs = state.clubs.map((club) {
+      final current = max(0, club.transferBudget);
+      final committed = min(current, reservedTransferBudget(state, club.id));
+      final free = max(0, club.money - reservedCash(state, club.id));
+      final limit = min(current, free + committed);
+      if (limit == club.transferBudget) return club;
+      changed = true;
+      return club.copyWith(transferBudget: limit);
+    }).toList(growable: false);
+    return changed ? state.copyWith(clubs: clubs) : state;
+  }
+
   static int _cashCommitmentFor(TransferNegotiation negotiation) =>
       switch (negotiation.kind) {
         TransferNegotiationKind.permanentTransfer =>

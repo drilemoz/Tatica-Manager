@@ -2,6 +2,7 @@ import 'dart:convert' show base64Decode, base64Encode;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/state/career_controller.dart';
@@ -216,6 +217,21 @@ class _ClubEditorScreenState extends ConsumerState<ClubEditorScreen> {
                   ),
                 ],
               ),
+              if (widget.editsDefaultPack) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : _ClubEditorImportActions(this)._importBundledPack,
+                    icon: const Icon(Icons.sports_soccer_rounded),
+                    label: const Text('Importar Brasileirão 2026'),
+                  ),
+                ),
+                const Text(
+                  'Base comunitária experimental: nomes e elencos, atributos simulados. Opcional, para novas carreiras.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
               const SizedBox(height: 9),
               Row(
                 children: [

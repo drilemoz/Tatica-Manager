@@ -311,10 +311,12 @@ abstract final class CpuManagerEngine {
 
       var money = club.money;
       final committed = reservedCash[club.id] ?? 0;
-      var squad = [...club.squad];
+      final squad = [...club.squad];
+      var payroll = club.payroll;
       for (var index = 0; index < squad.length; index++) {
         final player = squad[index];
-        if (!ContractLifecycleEngine.expiresThisSeason(player, season) ||
+        if (player.loan != null ||
+            !ContractLifecycleEngine.expiresThisSeason(player, season) ||
             player.overall < club.reputation - 12) {
           continue;
         }
@@ -345,7 +347,14 @@ abstract final class CpuManagerEngine {
             money - committed < negotiation.signingCost * 4) {
           continue;
         }
+        final projectedPayroll = payroll - player.salary + negotiation.player.salary;
+        // Preserve three months of the entire revised payroll, not just the
+        // individual signing bonus. Previously committed cash is unavailable.
+        if (money - committed - negotiation.signingCost < projectedPayroll * 3) {
+          continue;
+        }
         money -= negotiation.signingCost;
+        payroll = projectedPayroll;
         squad[index] = negotiation.player;
       }
       return club.copyWith(money: money, squad: squad);

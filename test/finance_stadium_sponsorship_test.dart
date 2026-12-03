@@ -14,8 +14,58 @@ import 'package:tatica_manager/game/finance/club_administration_engine.dart';
 import 'package:tatica_manager/game/finance/finance_engine.dart';
 import 'package:tatica_manager/game/finance/sponsorship_engine.dart';
 import 'package:tatica_manager/game/stadium/stadium_engine.dart';
+import 'package:tatica_manager/game/transfer/market_career_engine.dart';
 
 void main() {
+  test('verba de CPU respeita parcelas e caixa negativo durante a temporada', () {
+    final state = CareerFactory.create(
+      careerId: 'cpu-budget-cap', careerName: 'Teste',
+      manager: const ManagerProfile(displayName: 'Teste'),
+      userClubId: clubSeeds.first.id,
+    );
+    final debtor = state.clubs[1].copyWith(money: 1000000, transferBudget: 2000000);
+    final insolvent = state.clubs[2].copyWith(money: -100, transferBudget: 2000000);
+    final payment = TransferInstallmentPayment(
+      id: 'budget-cap-payment', negotiationId: 'previous',
+      playerId: debtor.squad.first.id, fromClubId: debtor.id,
+      toClubId: state.userClubId, amount: 750000,
+      dueDate: state.currentDate.add(const Duration(days: 30)),
+    );
+    final before = state.copyWith(
+      clubs: [state.clubs.first, debtor, insolvent, ...state.clubs.skip(3)],
+      transferInstallments: [payment],
+    );
+    final after = MarketCareerEngine.reconcileTransferBudgets(before);
+    expect(after.clubs[1].transferBudget, 250000);
+    expect(after.clubs[1].money, debtor.money);
+    expect(after.clubs[2].transferBudget, 0);
+    expect(after.clubs[2].money, insolvent.money);
+    expect(after.transferInstallments.single.paid, isFalse);
+    expect(MarketCareerEngine.reconcileTransferBudgets(after), same(after));
+  });
+
+  test('conciliação reduz verbas quando o caixa cai, sem alterar o saldo', () {
+    final original = CareerFactory.create(
+      careerId: 'reconcile-test', careerName: 'Teste',
+      manager: const ManagerProfile(displayName: 'Teste'),
+      userClubId: clubSeeds.first.id, seed: 20260827,
+    );
+    final allocated = ClubAdministrationEngine.allocateBudgets(original, {
+      ClubDepartment.transfers: 1000000,
+      ClubDepartment.stadium: 1000000,
+    }).state;
+    final constrained = allocated.copyWith(clubs: [
+      for (final club in allocated.clubs)
+        club.id == allocated.userClubId ? club.copyWith(money: 1000) : club,
+    ]);
+    final reconciled = ClubAdministrationEngine.reconcileBudgets(constrained);
+    expect(reconciled.userClub.money, 1000);
+    expect(reconciled.userClub.transferBudget, 500);
+    expect(reconciled.clubAdministration.budgetPlan.totalAvailable, 1000);
+    expect(ClubAdministrationEngine.reconcileBudgets(reconciled)
+        .clubAdministration.budgetPlan.totalAvailable, 1000);
+  });
+
   test('telas financeiras expõem novo painel do estádio e maiores salários clicáveis', () {
     final finances =
         File('lib/features/finances/finances_screen.dart').readAsStringSync();

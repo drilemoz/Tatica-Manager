@@ -107,7 +107,7 @@ void main() {
     expect(AudioCatalog.voiceAssets, hasLength(15));
     for (final path in AudioCatalog.voiceAssets.values) {
       expect(File(path).existsSync(), isTrue, reason: path);
-      expect(path, endsWith('.wav'));
+      expect(path, endsWith('.ogg'));
     }
     expect(
       File(AudioCatalog.matchAmbienceAsset).existsSync(),
@@ -125,15 +125,15 @@ void main() {
     );
     expect(
       AudioCatalog.voiceAssets[MatchVoiceCue.goalHome],
-      endsWith('goal_home.wav'),
+      endsWith('goal_home.ogg'),
     );
     expect(
       AudioCatalog.voiceAssets[MatchVoiceCue.goalAway],
-      endsWith('goal_away.wav'),
+      endsWith('goal_away.ogg'),
     );
     expect(
       AudioCatalog.voiceAssets[MatchVoiceCue.redCard],
-      endsWith('red_card.wav'),
+      endsWith('red_card.ogg'),
     );
     expect(
       AudioCatalog.uiAssets[UiAudioCue.navigation],

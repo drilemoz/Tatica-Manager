@@ -1,3 +1,5 @@
+> Atualização 0.1.1.157: músicas OGG compactadas e locuções OGG Vorbis mono 48 kHz; os efeitos de campo e a ambiência em WAV foram preservados.
+
 # Sistema de áudio — Tática Manager 2
 
 ## Objetivo

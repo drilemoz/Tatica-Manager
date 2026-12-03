@@ -2,7 +2,7 @@ name: tatica_manager
 description: Tática Manager refeito do zero em Flutter, com carreira de gestão de futebol e partida 2D em Flame.
 publish_to: none
 repository: https://github.com/adriedsonlemoz/Tatica-Manager
-version: 0.1.1+157
+version: 0.1.1+159
 environment:
   sdk: '>=3.12.0 <4.0.0'
 
@@ -29,6 +29,7 @@ flutter:
   assets:
     - assets/brand/tatica-manager-icon.png
     - assets/data/brazil_locations.json
+    - assets/data/brasileirao_2026.tmpack
     - assets/images/home/
     - assets/images/match/
     - assets/images/stadium/

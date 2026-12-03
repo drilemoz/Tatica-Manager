@@ -1,3 +1,5 @@
+> Atualização 0.1.1.157: as 15 locuções distribuídas passaram a OGG Vorbis mono 48 kHz. As especificações WAV abaixo descrevem a fonte original; o catálogo aponta para OGG. Sem fallback TTS.
+
 # Locução da partida
 
 A release 0.1.1.146 usa 15 clipes de voz fornecidos pelo usuário e armazenados em `assets/audio/voice/`.
