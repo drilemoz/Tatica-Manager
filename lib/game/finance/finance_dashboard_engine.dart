@@ -184,7 +184,8 @@ abstract final class FinanceDashboardEngine {
         ? completed.sublist(completed.length - 3)
         : completed;
     final income =
-        (sample.fold<int>(0, (sum, month) => sum + month.income) / sample.length)
+        (sample.fold<int>(0, (sum, month) => sum + month.income -
+            month.amountFor(FinanceCategory.prizes, income: true)) / sample.length)
             .round();
     final expenses =
         (sample.fold<int>(0, (sum, month) => sum + month.expenses) / sample.length)

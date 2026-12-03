@@ -13,6 +13,7 @@ import '../../domain/season/career_state.dart';
 import '../../game/finance/club_administration_engine.dart';
 import '../../game/finance/finance_dashboard_engine.dart';
 import '../../game/finance/sponsorship_engine.dart';
+import '../../game/transfer/market_career_engine.dart';
 import '../contracts/contracts_screen.dart';
 import '../market/market_screen.dart';
 import '../player/player_profile_screen.dart';
@@ -178,7 +179,7 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
                     _FinanceAction(
                       icon: Icons.swap_horiz_rounded,
                       label: 'Transferências',
-                      value: compactMoney(club.transferBudget),
+                      value: 'Livre: ${compactMoney(MarketCareerEngine.availableCash(career, club.id))}',
                       onTap: () => _openMarket(context),
                     ),
                     _FinanceAction(

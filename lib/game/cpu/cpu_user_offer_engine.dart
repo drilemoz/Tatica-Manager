@@ -158,7 +158,11 @@ abstract final class CpuUserOfferEngine {
     }).map((event) => event.playerId!).toSet();
 
     final options = <CpuIncomingOffer>[];
-    for (final buyer in state.clubs) {
+    for (final actualBuyer in state.clubs) {
+      final buyer = CpuFinancialEngine.spendableClub(actualBuyer,
+        reservedCash: MarketCareerEngine.reservedCash(state, actualBuyer.id),
+        reservedBudget: MarketCareerEngine.reservedTransferBudget(state, actualBuyer.id),
+      );
       if (buyer.id == state.userClubId ||
           buyer.squad.length >= TransferEngine.maximumSquadSize) {
         continue;
@@ -229,7 +233,7 @@ abstract final class CpuUserOfferEngine {
         options.add(
           CpuIncomingOffer(
             player: player,
-            buyer: buyer,
+            buyer: actualBuyer,
             need: need,
             fee: fee,
             salary: salary,
@@ -419,7 +423,11 @@ abstract final class CpuUserOfferEngine {
     if (players.isEmpty || buyers.isEmpty) return false;
 
     final player = players.first;
-    final buyer = buyers.first;
+    final actualBuyer = buyers.first;
+    final buyer = CpuFinancialEngine.spendableClub(actualBuyer,
+      reservedCash: MarketCareerEngine.reservedCash(state, actualBuyer.id),
+      reservedBudget: MarketCareerEngine.reservedTransferBudget(state, actualBuyer.id),
+    );
     if (buyer.squad.length >= TransferEngine.maximumSquadSize) return false;
     final need = needForPlayer(buyer: buyer, player: player);
     if (need == null || !CpuRecruitmentEngine.isUsefulUpgrade(player, need)) {

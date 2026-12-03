@@ -36,7 +36,7 @@ void main() {
         result.transactions.length);
     expect(updated.money, career.userClub.money +
         result.transactions.fold<int>(0, (sum, t) => sum + t.amount));
-    expect(result.transactions.map((t) => t.kind), contains(FinanceKind.wages));
+    expect(result.transactions.map((t) => t.kind), isNot(contains(FinanceKind.wages)));
     final opponentId = fixture.homeClubId == career.userClubId
         ? fixture.awayClubId : fixture.homeClubId;
     final opponent = result.clubs.firstWhere((c) => c.id == opponentId);

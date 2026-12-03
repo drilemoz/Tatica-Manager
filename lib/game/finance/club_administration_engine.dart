@@ -8,6 +8,7 @@ import '../../domain/season/career_state.dart';
 import '../../domain/season/inbox_message.dart';
 import '../season/inbox_engine.dart';
 import '../stadium/stadium_engine.dart';
+import '../transfer/market_career_engine.dart';
 import 'sponsorship_engine.dart';
 
 class ClubAdministrationResult {
@@ -87,9 +88,19 @@ abstract final class ClubAdministrationEngine {
         department: max(0, available[department] ?? 0),
     };
     final total = normalized.values.fold<int>(0, (sum, value) => sum + value);
-    if (total > prepared.userClub.money) {
+    // A verba de transferências é bruta: propostas abertas já pertencem
+    // a essa verba. As demais obrigações não podem ser distribuídas novamente.
+    final reservedBudget = MarketCareerEngine.reservedTransferBudget(
+      prepared, prepared.userClubId,
+    );
+    final includedCommitments = min(reservedBudget,
+        normalized[ClubDepartment.transfers] ?? 0);
+    final limit = max(0, MarketCareerEngine.availableCash(
+      prepared, prepared.userClubId,
+    ) + includedCommitments);
+    if (total > limit) {
       throw StateError(
-        'A distribuição supera o saldo disponível do clube.',
+        'A distribuição supera o caixa livre considerando os compromissos do clube.',
       );
     }
     final plan = ClubBudgetPlan(
@@ -112,13 +123,14 @@ abstract final class ClubAdministrationEngine {
 
   static int availableFor(CareerState state, ClubDepartment department) {
     final prepared = ensureInitialized(state);
-    if (department == ClubDepartment.transfers) {
-      return min(
-        prepared.userClub.transferBudget,
-        prepared.clubAdministration.budgetPlan.forDepartment(department),
-      );
-    }
-    return prepared.clubAdministration.budgetPlan.forDepartment(department);
+    final freeCash = max(0, MarketCareerEngine.availableCash(
+      prepared, prepared.userClubId,
+    ));
+    final available = department == ClubDepartment.transfers
+        ? prepared.userClub.transferBudget -
+            MarketCareerEngine.reservedTransferBudget(prepared, prepared.userClubId)
+        : prepared.clubAdministration.budgetPlan.forDepartment(department);
+    return min(freeCash, max(0, available));
   }
 
   static int spentFor(CareerState state, ClubDepartment department) => state

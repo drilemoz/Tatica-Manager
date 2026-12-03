@@ -7,6 +7,7 @@ import '../../domain/finance/finance.dart';
 import '../../domain/finance/sponsorship.dart';
 import '../../domain/season/career_state.dart';
 import '../../game/finance/club_administration_engine.dart';
+import '../../game/transfer/market_career_engine.dart';
 
 class DepartmentBudgetSection extends StatelessWidget {
   const DepartmentBudgetSection({
@@ -20,7 +21,6 @@ class DepartmentBudgetSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final plan = career.clubAdministration.budgetPlan;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -40,7 +40,7 @@ class DepartmentBudgetSection extends StatelessWidget {
           ],
         ),
         const Text(
-          'Valores disponíveis e gastos registrados na temporada.',
+          'Limites disponíveis por departamento, sujeitos ao caixa livre compartilhado.',
           style: TextStyle(color: AppColors.muted, fontSize: 10.5),
         ),
         const SizedBox(height: 8),
@@ -52,9 +52,7 @@ class DepartmentBudgetSection extends StatelessWidget {
           mainAxisSpacing: 8,
           childAspectRatio: 1.7,
           children: ClubDepartment.values.map((department) {
-            final available = department == ClubDepartment.transfers
-                ? career.userClub.transferBudget
-                : plan.forDepartment(department);
+            final available = ClubAdministrationEngine.availableFor(career, department);
             final spent = ClubAdministrationEngine.spentFor(career, department);
             return Container(
               padding: const EdgeInsets.all(10),
@@ -264,7 +262,7 @@ Future<Map<ClubDepartment, int>?> showBudgetAllocationDialog(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Saldo máximo para distribuição: ${formatMoney(career.userClub.money)}',
+                'Caixa livre: ${formatMoney(MarketCareerEngine.availableCash(career, career.userClubId))}. Propostas abertas já integram a verba bruta de transferências.',
                 style: const TextStyle(color: AppColors.muted, fontSize: 11),
               ),
               const SizedBox(height: 12),

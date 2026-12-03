@@ -1,5 +1,6 @@
 import '../../domain/match/match_models.dart';
 import '../../domain/season/career_state.dart';
+import '../finance/finance_engine.dart';
 import '../player/player_development_engine.dart';
 import '../training/training_engine.dart';
 
@@ -47,7 +48,8 @@ abstract final class CareerCalendarEngine {
             state.trainingPlan.managedByAssistant
         ? TrainingEngine.recommend(state)
         : state.trainingPlan;
-    final clubs = state.clubs
+    final accounted = FinanceEngine.settleCalendarDay(state);
+    final clubs = accounted.clubs
         .map(
           (club) => club.copyWith(
             squad: state.managerEmployed && club.id == state.userClubId
@@ -61,7 +63,7 @@ abstract final class CareerCalendarEngine {
         )
         .toList();
 
-    return state.copyWith(
+    return accounted.copyWith(
       currentDate: nextDate,
       clubs: clubs,
       trainingPlan: activeTrainingPlan,

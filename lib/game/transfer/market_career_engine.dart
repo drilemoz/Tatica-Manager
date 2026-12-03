@@ -100,7 +100,6 @@ abstract final class MarketCareerEngine {
       toClubId: state.userClubId,
       fee: proposedFee,
       signingBonus: proposedBonus,
-      installments: proposedInstallments,
     );
     return TransferNegotiation(
       id: 'neg-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId',
@@ -258,7 +257,6 @@ abstract final class MarketCareerEngine {
         toClubId: revised.toClubId,
         fee: revised.fee,
         signingBonus: revised.signingBonus,
-        installments: revised.installments,
         excludingNegotiationId: negotiation.id,
       );
     }
@@ -660,35 +658,24 @@ abstract final class MarketCareerEngine {
     required String toClubId,
     required int fee,
     required int signingBonus,
-    required int installments,
     String? excludingNegotiationId,
   }) {
     if (toClubId != state.userClubId) return;
     final club = state.userClub;
-    final commitments = state.transferNegotiations.where(
-      (item) =>
-          item.id != excludingNegotiationId &&
-          item.status.isOpen &&
-          item.kind == TransferNegotiationKind.permanentTransfer &&
-          item.toClubId == state.userClubId,
-    );
-    final committedBudget = commitments.fold<int>(
-      0,
-      (total, item) => total + item.fee,
-    );
+    final committedBudget = reservedTransferBudget(state, club.id,
+        excludingNegotiationId: excludingNegotiationId);
     if (club.transferBudget < committedBudget + fee) {
       throw StateError(
         'Orçamento de transferências insuficiente considerando as propostas já em andamento.',
       );
     }
-    final upfront = upfrontAmount(fee, installments);
-    final committedCash = _pendingUserCashCommitments(
-      state,
+    final committedCash = reservedCash(
+      state, state.userClubId,
       excludingNegotiationId: excludingNegotiationId,
     );
-    if (club.money < committedCash + upfront + signingBonus) {
+    if (club.money < committedCash + fee + signingBonus) {
       throw StateError(
-        'Caixa insuficiente considerando a entrada e os bônus das propostas em andamento.',
+        'Caixa insuficiente considerando o valor total, as luvas e as parcelas pendentes.',
       );
     }
   }
@@ -698,8 +685,8 @@ abstract final class MarketCareerEngine {
     required int signingBonus,
     String? excludingNegotiationId,
   }) {
-    final committed = _pendingUserCashCommitments(
-      state,
+    final committed = reservedCash(
+      state, state.userClubId,
       excludingNegotiationId: excludingNegotiationId,
     );
     if (state.userClub.money < committed + signingBonus) {
@@ -709,24 +696,37 @@ abstract final class MarketCareerEngine {
     }
   }
 
-  static int _pendingUserCashCommitments(
-    CareerState state, {
+  static int reservedTransferBudget(CareerState state, String clubId, {
+    String? excludingNegotiationId,
+  }) => state.transferNegotiations.where((item) =>
+      item.id != excludingNegotiationId && item.status.isOpen &&
+      item.kind == TransferNegotiationKind.permanentTransfer &&
+      item.toClubId == clubId).fold<int>(0, (total, item) => total + item.fee);
+
+  /// Dívidas existentes mais o valor integral de propostas abertas, sem
+  /// antecipar receitas futuras nem contar a negociação sendo concluída duas vezes.
+  static int reservedCash(
+    CareerState state,
+    String clubId, {
     String? excludingNegotiationId,
   }) =>
+      state.transferInstallments
+          .where((item) => !item.paid && item.fromClubId == clubId)
+          .fold<int>(0, (total, item) => total + item.amount) +
       state.transferNegotiations
-          .where(
-            (item) =>
-                item.id != excludingNegotiationId &&
-                item.status.isOpen &&
-                item.toClubId == state.userClubId,
-          )
+          .where((item) => item.id != excludingNegotiationId &&
+              item.status.isOpen && item.toClubId == clubId)
           .fold<int>(0, (total, item) => total + _cashCommitmentFor(item));
+
+  static int availableCash(CareerState state, String clubId, {
+    String? excludingNegotiationId,
+  }) => state.clubs.firstWhere((club) => club.id == clubId).money -
+      reservedCash(state, clubId, excludingNegotiationId: excludingNegotiationId);
 
   static int _cashCommitmentFor(TransferNegotiation negotiation) =>
       switch (negotiation.kind) {
         TransferNegotiationKind.permanentTransfer =>
-          upfrontAmount(negotiation.fee, negotiation.installments) +
-              negotiation.signingBonus,
+          negotiation.fee + negotiation.signingBonus,
         TransferNegotiationKind.contractRenewal => negotiation.signingBonus,
         TransferNegotiationKind.loan => 0,
       };
@@ -801,7 +801,8 @@ abstract final class MarketCareerEngine {
             years: negotiation.contractYears,
           ),
           season: state.season,
-          clubMoney: state.userClub.money,
+          clubMoney: availableCash(state, state.userClubId,
+              excludingNegotiationId: negotiation.id),
         );
         if (result.accepted) {
           return negotiation.copyWith(
@@ -897,12 +898,12 @@ abstract final class MarketCareerEngine {
           );
         }
         final upfront = upfrontAmount(negotiation.fee, negotiation.installments);
-        if (buyer.id == state.userClubId &&
-            buyer.money < upfront + negotiation.signingBonus) {
+        if (availableCash(state, buyer.id, excludingNegotiationId: negotiation.id) <
+            negotiation.fee + negotiation.signingBonus) {
           return negotiation.copyWith(
             status: TransferNegotiationStatus.rejected,
             message:
-                'Caixa insuficiente para a entrada e o bônus de assinatura desta proposta.',
+                'Caixa insuficiente para o valor total da proposta e compromissos pendentes.',
             clearCounterFee: true,
             clearCounterSalary: true,
           );
@@ -1012,7 +1013,7 @@ abstract final class MarketCareerEngine {
       }
     }
 
-    if (events.isEmpty) {
+    if (identical(clubs, state.clubs)) {
       return MarketCareerAdvance(state: state, events: const []);
     }
     final userClub =

@@ -4,6 +4,7 @@ import '../../data/competition_catalog.dart';
 import '../../domain/career/manager_profile.dart';
 import '../../domain/club/club.dart';
 import '../../domain/league/standing.dart';
+import '../../domain/finance/finance.dart';
 import '../../domain/match/match_models.dart';
 import '../../domain/player/player.dart';
 import '../../domain/season/career_event.dart';
@@ -14,6 +15,8 @@ import '../contract/contract_lifecycle_engine.dart';
 import '../competition/competition_calendar_engine.dart';
 import '../competition/competition_schedule_engine.dart';
 import '../finance/club_administration_engine.dart';
+import '../finance/finance_engine.dart';
+import '../transfer/market_career_engine.dart';
 import '../league/league_engine.dart';
 import '../lineup/lineup_engine.dart';
 import '../career/board_objective_engine.dart';
@@ -21,6 +24,7 @@ import '../player/player_development_engine.dart';
 import '../player/player_factory.dart';
 import 'calendar_engine.dart';
 import 'career_news_archive.dart';
+import 'inbox_engine.dart';
 
 abstract final class SeasonEngine {
   static SeasonSummary summaryFor(CareerState state) {
@@ -47,9 +51,15 @@ abstract final class SeasonEngine {
     final summary = summaryFor(state);
     final nextSeason = state.season + 1;
     final random = Random(nextSeason * 997);
+    final offseasonEvents = <CareerEvent>[];
+    // Fecha o exercício anterior com os contratos ainda vigentes, inclusive
+    // o dia da última partida (o calendário ainda não avançou nesse dia).
+    final yearStart = DateTime(nextSeason, 1, 1);
+    final awarded = FinanceEngine.settleLeaguePrizes(state);
+    final closed = _accountUntil(awarded, yearStart, offseasonEvents);
     final evolvedClubs = <Club>[];
 
-    for (final club in state.clubs) {
+    for (final club in closed.clubs) {
       final squad = club.squad
           .map(
             (player) => PlayerDevelopmentEngine.advanceSeason(
@@ -66,60 +76,14 @@ abstract final class SeasonEngine {
     // A temporada muda primeiro e o mesmo reconciliador usado no avanço diário
     // aplica a única regra de vencimento: endSeason < temporada atual.
     final lifecycle = ContractLifecycleEngine.reconcile(
-      state.copyWith(
+      closed.copyWith(
         season: nextSeason,
         clubs: evolvedClubs,
-        freeAgents: [...state.freeAgents],
+        freeAgents: [...closed.freeAgents],
       ),
     );
     final protectedReleasedIds = lifecycle.releasedPlayerIds;
-    final freeAgents = <Player>[...lifecycle.state.freeAgents];
-    var clubs = <Club>[...lifecycle.state.clubs];
-
-    final factory = PlayerFactory(random: random);
-    for (var i = 0; i < clubs.length; i++) {
-      var club = clubs[i];
-      while (club.squad.length < 22) {
-        late final Player signing;
-        final eligibleFreeAgents = freeAgents
-            .where((player) => !protectedReleasedIds.contains(player.id))
-            .toList()
-          ..sort((a, b) => b.overall.compareTo(a.overall));
-
-        if (eligibleFreeAgents.isNotEmpty) {
-          final selected = eligibleFreeAgents.first;
-          freeAgents.removeWhere((player) => player.id == selected.id);
-          signing = ContractEngine.signFreeAgent(
-            player: selected,
-            clubId: club.id,
-            season: nextSeason,
-          );
-        } else {
-          signing = factory.generatePlayer(
-            clubId: club.id,
-            position: PlayerPosition
-                .values[random.nextInt(PlayerPosition.values.length)],
-            baseOverall: max(58, club.reputation - 10),
-            season: nextSeason,
-          );
-        }
-        club = club.copyWith(squad: [...club.squad, signing]);
-      }
-      clubs[i] = club;
-    }
-
-    while (freeAgents.length < 24) {
-      freeAgents.addAll(
-        factory.generateFreeAgents(
-          count: 1,
-          season: nextSeason,
-          baseOverall: 68,
-        ),
-      );
-    }
-
-    final userClub = clubs.firstWhere((club) => club.id == state.userClubId);
-    final starters = LineupEngine.autoSelect(userClub.squad, state.formation);
+    final competitionClubsSnapshot = lifecycle.state.clubs;
     final generatedFixtures = <MatchFixture>[];
     final competitionStates = <CompetitionSeasonState>[];
     for (final previous in state.competitionStates) {
@@ -129,7 +93,7 @@ abstract final class SeasonEngine {
       );
       if (definition == null) continue;
       final participantIds = previous.participantClubIds.toSet();
-      final competitionClubs = clubs
+      final competitionClubs = competitionClubsSnapshot
           .where((club) => participantIds.contains(club.id))
           .toList(growable: false);
       if (competitionClubs.length < 2) continue;
@@ -171,7 +135,7 @@ abstract final class SeasonEngine {
         competitionId: state.primaryCompetitionId,
         participantClubIds: state.primaryCompetitionClubIds.toList(),
         standings: LeagueEngine.initialStandings(
-          clubs
+          competitionClubsSnapshot
               .where((club) => state.primaryCompetitionClubIds.contains(club.id))
               .toList(growable: false),
         ),
@@ -182,6 +146,35 @@ abstract final class SeasonEngine {
       userClubId: state.userClubId,
       season: nextSeason,
     );
+    // As despesas de janeiro em diante usam os vínculos reconciliados.
+    // A data de chegada ainda não é cobrada: será paga no próximo avanço.
+    final prepared = _accountUntil(
+      lifecycle.state.copyWith(
+        roundIndex: primaryState.roundIndex,
+        fixtures: fixtures,
+        standings: primaryState.standings,
+        competitionStates: competitionStates,
+      ),
+      initialDate,
+      offseasonEvents,
+    );
+    final newSeasonEvents = <CareerEvent>[];
+    final replenished = _replenishSquads(
+      prepared, protectedReleasedIds, random, newSeasonEvents,
+    );
+    final userClub = replenished.userClub;
+    final starters = LineupEngine.autoSelect(userClub.squad, state.formation);
+    if (MarketCareerEngine.availableCash(replenished, userClub.id) < 0) {
+      newSeasonEvents.add(CareerEvent(
+        id: 'season-financial-pressure-$nextSeason-${userClub.id}',
+        date: initialDate,
+        type: CareerEventType.info,
+        title: 'Restrição financeira',
+        message: 'O caixa livre está negativo. Compras e investimentos que '
+            'exigem recursos ficam bloqueados até recuperar o caixa.',
+        clubId: userClub.id,
+      ));
+    }
     final seasonStarted = CareerEvent(
       id: 'season-started-$nextSeason',
       date: initialDate,
@@ -192,9 +185,9 @@ abstract final class SeasonEngine {
       clubId: state.userClubId,
     );
     final retainedNews = CareerNewsArchive.append(
-      recent: state.news,
-      archive: state.newsArchive,
-      events: [seasonStarted],
+      recent: replenished.news,
+      archive: replenished.newsArchive,
+      events: [...newSeasonEvents, seasonStarted],
     );
     final managerHistoryBase = state.managerHistory.isEmpty
         ? [
@@ -216,12 +209,10 @@ abstract final class SeasonEngine {
             ),
           ];
 
-    final next = lifecycle.state.copyWith(
+    final next = replenished.copyWith(
       season: nextSeason,
       roundIndex: primaryState.roundIndex,
       currentDate: initialDate,
-      clubs: clubs,
-      freeAgents: freeAgents,
       fixtures: fixtures,
       standings: primaryState.standings,
       competitionStates: competitionStates,
@@ -233,9 +224,136 @@ abstract final class SeasonEngine {
       matchHistory: const [],
       clearLastMatch: true,
     );
-    final initialized = ClubAdministrationEngine.ensureInitialized(next);
+    final initialized = ClubAdministrationEngine.ensureInitialized(
+      InboxEngine.appendEvents(next, [...offseasonEvents, ...newSeasonEvents, seasonStarted]),
+    );
     return initialized.copyWith(
       boardObjective: BoardObjectiveEngine.create(initialized),
     );
   }
+
+  static CareerState _accountUntil(
+    CareerState state,
+    DateTime end,
+    List<CareerEvent> events,
+  ) {
+    var next = state;
+    var date = DateTime(state.currentDate.year, state.currentDate.month,
+        state.currentDate.day);
+    while (date.isBefore(end)) {
+      next = FinanceEngine.settleCalendarDay(next.copyWith(currentDate: date));
+      date = DateTime(date.year, date.month, date.day + 1);
+      final market = MarketCareerEngine.advanceDay(next.copyWith(currentDate: date));
+      next = market.state;
+      // Persiste notícias durante o intervalo para evitar alertas repetidos
+      // de uma mesma parcela vencida em cada dia da entressafra.
+      final retained = CareerNewsArchive.append(
+        recent: next.news, archive: next.newsArchive, events: market.events,
+      );
+      next = next.copyWith(news: retained.recent, newsArchive: retained.archive);
+      events.addAll(market.events);
+    }
+    return next;
+  }
+
+  static CareerState _replenishSquads(
+    CareerState state,
+    Set<String> protectedReleasedIds,
+    Random random,
+    List<CareerEvent> events,
+  ) {
+    final factory = PlayerFactory(random: random);
+    final freeAgents = [...state.freeAgents];
+    final finances = [...state.finances];
+    final clubs = <Club>[];
+    for (var club in state.clubs) {
+      final isManaged = state.managerEmployed && club.id == state.userClubId;
+      final committed = MarketCareerEngine.reservedCash(state, club.id);
+      final oldCount = club.squad.length;
+      // O treinador humano decide as contratações normais. A CPU só pode
+      // contratar se pagar as luvas e preservar três folhas projetadas.
+      while (!isManaged && club.squad.length < 22) {
+        final candidates = freeAgents.where((player) =>
+            !protectedReleasedIds.contains(player.id)).toList()
+          ..sort((a, b) => b.overall.compareTo(a.overall));
+        Player? chosen;
+        Player? signing;
+        for (final candidate in candidates) {
+          final proposed = ContractEngine.signFreeAgent(
+            player: candidate, clubId: club.id, season: state.season,
+          );
+          final cost = proposed.salary * 2;
+          if (club.money - committed - cost >=
+              (club.payroll + proposed.salary) * 3) {
+            chosen = candidate;
+            signing = proposed;
+            break;
+          }
+        }
+        if (chosen == null || signing == null) break;
+        final cost = signing.salary * 2;
+        final chosenId = chosen.id;
+        freeAgents.removeWhere((player) => player.id == chosenId);
+        if (club.id == state.userClubId) {
+          finances.add(FinanceTransaction(
+            id: 'season-signing-${state.season}-${signing.id}',
+            season: state.season, round: state.currentRound,
+            kind: FinanceKind.signingBonus,
+            description: 'Luvas — ${signing.displayName}',
+            amount: -cost, createdAt: state.currentDate,
+          ));
+        }
+        club = club.copyWith(
+          squad: [...club.squad, signing], money: club.money - cost,
+        );
+      }
+      // Exceção de continuidade: atletas fictícios emergenciais, sem luvas,
+      // salário mínimo da simulação e vínculo curto. Não geram crédito.
+      const minimum = 16;
+      var emergencyCount = 0;
+      while (club.squad.length < minimum ||
+          (club.squad.length < 30 &&
+          !club.squad.any((player) => player.primaryPosition == PlayerPosition.gol))) {
+        final needsKeeper = !club.squad.any(
+          (player) => player.primaryPosition == PlayerPosition.gol,
+        );
+        final position = needsKeeper ? PlayerPosition.gol :
+            PlayerPosition.values[random.nextInt(PlayerPosition.values.length)];
+        final generated = factory.generatePlayer(
+          clubId: club.id, position: position, baseOverall: 45,
+          season: state.season,
+        );
+        final emergency = generated.copyWith(contract: generated.contract.copyWith(
+          salary: 2000, endSeason: state.season,
+        ));
+        club = club.copyWith(squad: [...club.squad, emergency]);
+        emergencyCount++;
+      }
+      final unpaid = state.transferInstallments.where((item) =>
+          !item.paid && item.fromClubId == club.id)
+          .fold<int>(0, (sum, item) => sum + item.amount);
+      club = club.copyWith(transferBudget: min(club.transferBudget,
+          max(0, club.money - unpaid)));
+      if (club.id == state.userClubId && emergencyCount > 0) {
+        events.add(CareerEvent(
+          id: 'season-emergency-${state.season}-${club.id}',
+          date: state.currentDate,
+          type: CareerEventType.info,
+          title: 'Reposição emergencial do elenco',
+          message: '$emergencyCount atleta(s) de baixo custo foram inscritos '
+              'para preservar uma escalação mínima. Elenco: $oldCount → '
+              '${club.squad.length}. Sem luvas; salário mensal de R\$ 2.000 por atleta.',
+          clubId: club.id,
+        ));
+      }
+      clubs.add(club);
+    }
+    while (freeAgents.length < 24) {
+      freeAgents.addAll(factory.generateFreeAgents(
+        count: 1, season: state.season, baseOverall: 68,
+      ));
+    }
+    return state.copyWith(clubs: clubs, freeAgents: freeAgents, finances: finances);
+  }
+
 }

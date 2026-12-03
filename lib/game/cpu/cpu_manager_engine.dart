@@ -88,11 +88,18 @@ abstract final class CpuManagerEngine {
     required int round,
     required DateTime currentDate,
     String careerId = '',
+    Map<String, int> reservedCash = const {},
+    Map<String, int> reservedBudget = const {},
   }) {
+    Club spendingView(Club club) => CpuFinancialEngine.spendableClub(
+      club, reservedCash: reservedCash[club.id] ?? 0,
+      reservedBudget: reservedBudget[club.id] ?? 0,
+    );
     var workingClubs = _renewCpuContracts(
       clubs: clubs,
       userClubId: userClubId,
       season: season,
+      reservedCash: reservedCash,
     );
     var workingFree = [...freeAgents];
 
@@ -104,7 +111,8 @@ abstract final class CpuManagerEngine {
     final plans = <_CpuMarketPlan>[];
     final interests = <CpuMarketInterest>[];
 
-    for (final buyer in workingClubs.where((club) => club.id != userClubId)) {
+    for (final actualBuyer in workingClubs.where((club) => club.id != userClubId)) {
+      final buyer = spendingView(actualBuyer);
       final emergency =
           buyer.squad.length < TransferEngine.minimumSquadSize + 2;
       if (!emergency && !allowRegularMarket) continue;
@@ -189,7 +197,7 @@ abstract final class CpuManagerEngine {
               .firstOrNull;
           if (currentPlayer == null ||
               !CpuFinancialEngine.canAfford(
-                buyer: buyer,
+                buyer: spendingView(buyer),
                 need: plan.need,
                 player: currentPlayer,
                 fee: 0,
@@ -247,7 +255,7 @@ abstract final class CpuManagerEngine {
           season: season,
         );
         if (!CpuFinancialEngine.canAfford(
-          buyer: buyer,
+          buyer: spendingView(buyer),
           need: plan.need,
           player: currentPlayer,
           fee: currentFee,
@@ -296,11 +304,13 @@ abstract final class CpuManagerEngine {
     required List<Club> clubs,
     required String userClubId,
     required int season,
+    required Map<String, int> reservedCash,
   }) {
     return clubs.map((club) {
       if (club.id == userClubId) return club;
 
       var money = club.money;
+      final committed = reservedCash[club.id] ?? 0;
       var squad = [...club.squad];
       for (var index = 0; index < squad.length; index++) {
         final player = squad[index];
@@ -317,7 +327,7 @@ abstract final class CpuManagerEngine {
             years: years,
           ),
           season: season,
-          clubMoney: money,
+          clubMoney: money - committed,
         );
         final counterSalary = negotiation.requiredSalary;
         if (!negotiation.accepted && counterSalary != null) {
@@ -328,10 +338,11 @@ abstract final class CpuManagerEngine {
               years: years,
             ),
             season: season,
-            clubMoney: money,
+            clubMoney: money - committed,
           );
         }
-        if (!negotiation.accepted || money < negotiation.signingCost * 4) {
+        if (!negotiation.accepted ||
+            money - committed < negotiation.signingCost * 4) {
           continue;
         }
         money -= negotiation.signingCost;

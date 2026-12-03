@@ -78,6 +78,7 @@ abstract final class FinanceEngine {
               club: accountingClub, fixture: fixture, season: career.season,
               round: fixture.round, home: home, tablePosition: position,
               roundsPerSeason: rounds > 0 ? rounds : 38,
+              participants: participantIds.length,
             )
           : settleAdditionalCompetitionMatch(
               club: accountingClub, fixture: fixture, season: career.season,
@@ -88,6 +89,90 @@ abstract final class FinanceEngine {
     }).toList(growable: false);
     return FixtureFinanceResult(clubs: updated, transactions: transactions);
   }
+  /// Distribui a folha mensal pelos dias reais do mês. Com folha constante,
+  /// a soma das parcelas inteiras é exatamente a folha mensal.
+  static int dailyWageCost(int monthlyPayroll, DateTime date) {
+    final days = DateTime(date.year, date.month + 1, 0).day;
+    final payroll = max(0, monthlyPayroll);
+    return payroll * date.day ~/ days - payroll * (date.day - 1) ~/ days;
+  }
+
+  /// Cobrança do dia que acaba de ser vivido, uma vez por avanço do calendário.
+  /// O estado e a mudança de data são persistidos juntos pelo chamador.
+  static CareerState settleCalendarDay(CareerState state) {
+    final date = state.currentDate;
+    final dateKey = '${date.year}-${date.month}-${date.day}';
+    final transactions = [...state.finances];
+    final clubs = state.clubs.map((club) {
+      final cost = dailyWageCost(club.payroll, date);
+      if (cost == 0) return club;
+      if (club.id == state.userClubId) {
+        transactions.add(FinanceTransaction(
+          id: 'wages-${club.id}-$dateKey',
+          season: state.season,
+          round: state.currentRound,
+          kind: FinanceKind.wages,
+          description: 'Salários — competência diária',
+          amount: -cost,
+          createdAt: date,
+        ));
+      }
+      return club.copyWith(money: club.money - cost);
+    }).toList(growable: false);
+    return state.copyWith(clubs: clubs, finances: transactions);
+  }
+
+  /// Cotas simuladas: base igualitária, torcida e desempenho na tabela.
+  static int televisionRevenue(Club club, int position, int participants) {
+    final count = max(2, participants);
+    final rank = position.clamp(1, count).toInt();
+    final audience = club.fanBase.clamp(0.0, 1.0).toDouble();
+    return 250000 + (100000 * audience).round() +
+        (150000 * (count - rank) / (count - 1)).round();
+  }
+
+  /// Premiação fictícia da Série A: R$ 2 a 12 milhões por posição.
+  static int leaguePrize(int position, int participants) {
+    if (participants < 2 || position < 1 || position > participants) return 0;
+    return 2000000 + 10000000 * (participants - position) ~/ (participants - 1);
+  }
+
+  /// Executado somente dentro da transição atômica de temporada. A tabela
+  /// vem dos resultados concluídos, sem conceder prêmios a torneios vazios.
+  static CareerState settleLeaguePrizes(CareerState state) {
+    const competitionId = 'br-series-a';
+    final fixtures = state.fixturesForCompetition(competitionId);
+    if (fixtures.isEmpty || fixtures.any((f) => !f.played || f.score == null)) {
+      return state;
+    }
+    final ids = <String>{for (final f in fixtures) ...[f.homeClubId, f.awayClubId]};
+    final participants = state.clubs.where((c) => ids.contains(c.id)).toList();
+    if (participants.length != 20 || fixtures.length != 380 ||
+        participants.length != ids.length) return state;
+    final standings = LeagueEngine.rebuildStandings(participants, fixtures);
+    if (standings.any((row) => row.played != 38)) return state;
+    final awards = <String, int>{
+      for (var i = 0; i < standings.length; i++)
+        standings[i].clubId: leaguePrize(i + 1, standings.length),
+    };
+    final ledger = [...state.finances];
+    final clubs = state.clubs.map((club) {
+      final award = awards[club.id];
+      if (award == null) return club;
+      if (club.id == state.userClubId) {
+        ledger.add(FinanceTransaction(
+          id: 'league-prize-${state.season}-$competitionId-${club.id}',
+          season: state.season, round: 38,
+          kind: FinanceKind.prizeMoney,
+          description: 'Premiação Série A — ${standings.indexWhere((r) => r.clubId == club.id) + 1}º lugar',
+          amount: award, createdAt: state.currentDate,
+        ));
+      }
+      return club.copyWith(money: club.money + award);
+    }).toList(growable: false);
+    return state.copyWith(clubs: clubs, finances: ledger);
+  }
+
   static FinanceRoundResult settleUserRound({
     required Club club,
     required MatchFixture fixture,
@@ -96,6 +181,7 @@ abstract final class FinanceEngine {
     required bool home,
     required int tablePosition,
     int roundsPerSeason = 38,
+    int participants = 20,
   }) {
     final transactions = <FinanceTransaction>[];
     var balance = club.money;
@@ -122,7 +208,7 @@ abstract final class FinanceEngine {
     add(
       'tv',
       'Direitos de transmissão — rodada $round',
-      400000,
+      televisionRevenue(club, tablePosition, participants),
       FinanceKind.tvRights,
     );
 
@@ -177,9 +263,6 @@ abstract final class FinanceEngine {
         FinanceKind.stadiumAdvertising,
       );
     }
-
-    final wageCost = -(club.payroll / 4).round();
-    add('wages', 'Salários — parcela semanal', wageCost, FinanceKind.wages);
 
     final operations = -StadiumEngine.operatingCost(club.stadium);
     add(

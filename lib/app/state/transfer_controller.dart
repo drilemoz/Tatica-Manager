@@ -462,11 +462,20 @@ class TransferController {
     );
     final userIsBuyer = buyer.id == career.userClubId;
     final signingCash = userIsBuyer ? negotiation.signingBonus : 0;
-    if (userIsBuyer && buyer.money < upfront + signingCash) {
+    if (MarketCareerEngine.availableCash(career, buyer.id,
+            excludingNegotiationId: negotiation.id) < negotiation.fee + signingCash) {
       return TransferOperationResult(
         accepted: false,
         message:
-            'Caixa insuficiente para entrada e bônus de assinatura (${formatMoney(upfront + signingCash)}).',
+            'Caixa livre insuficiente para a contratação e as obrigações pendentes (${formatMoney(negotiation.fee + signingCash)}).',
+      );
+    }
+    if (buyer.transferBudget < negotiation.fee +
+        MarketCareerEngine.reservedTransferBudget(career, buyer.id,
+            excludingNegotiationId: negotiation.id)) {
+      return const TransferOperationResult(
+        accepted: false,
+        message: 'Orçamento insuficiente considerando outras propostas abertas.',
       );
     }
     final execution = TransferEngine.execute(
@@ -609,7 +618,8 @@ class TransferController {
         years: negotiation.contractYears,
       ),
       season: career.season,
-      clubMoney: club.money,
+      clubMoney: MarketCareerEngine.availableCash(career, club.id,
+          excludingNegotiationId: negotiation.id),
     );
     if (!result.accepted) {
       final counter = result.requiredSalary;

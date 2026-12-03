@@ -10,6 +10,15 @@ import 'cpu_squad_needs_engine.dart';
 /// evita que a CPU comprometa caixa/orçamento demais em um único reforço e
 /// considera o impacto da nova folha salarial antes de tentar a operação.
 abstract final class CpuFinancialEngine {
+  /// Visão temporária para decisões; nunca deve ser persistida como saldo.
+  static Club spendableClub(Club club, {
+    int reservedCash = 0,
+    int reservedBudget = 0,
+  }) => club.copyWith(
+    money: club.money - max(0, reservedCash),
+    transferBudget: max(0, club.transferBudget - max(0, reservedBudget)),
+  );
+
   static bool hasFinancialPressure(Club club) =>
       club.money <= max(8_000_000, club.payroll * 4);
 

@@ -1,3 +1,4 @@
+import 'package:tatica_manager/domain/transfer/market_career.dart';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -77,7 +78,7 @@ void main() {
     expect(kinds, contains(FinanceKind.food));
     expect(kinds, contains(FinanceKind.stadiumAdvertising));
     expect(kinds, contains(FinanceKind.tvRights));
-    expect(kinds, contains(FinanceKind.wages));
+    expect(kinds, isNot(contains(FinanceKind.wages)));
     expect(kinds, contains(FinanceKind.operations));
     expect(result.club.money, isNot(club.money));
   });
@@ -246,6 +247,34 @@ void main() {
       ),
       throwsStateError,
     );
+  });
+
+  test('parcelas comprometidas limitam orçamento e investimentos', () {
+    final original = CareerFactory.create(
+      careerId: 'budget-reserved',
+      careerName: 'Teste',
+      manager: const ManagerProfile(displayName: 'Teste'),
+      userClubId: clubSeeds.first.id,
+      seed: 20260827,
+    );
+    final career = original.copyWith(transferInstallments: [
+      TransferInstallmentPayment(
+        id: 'debt', negotiationId: 'old-deal', playerId: 'player',
+        fromClubId: original.userClubId, toClubId: original.clubs[1].id,
+        amount: original.userClub.money - 1000,
+        dueDate: original.currentDate.add(const Duration(days: 30)),
+      ),
+    ]);
+    expect(ClubAdministrationEngine.availableFor(career, ClubDepartment.stadium),
+        lessThanOrEqualTo(1000));
+    expect(ClubAdministrationEngine.availableFor(career, ClubDepartment.transfers),
+        lessThanOrEqualTo(1000));
+    expect(() => ClubAdministrationEngine.allocateBudgets(career,
+        {ClubDepartment.stadium: 1001}), throwsStateError);
+    final allocated = ClubAdministrationEngine.allocateBudgets(career,
+        {ClubDepartment.stadium: 1000}).state;
+    expect(ClubAdministrationEngine.availableFor(allocated, ClubDepartment.stadium),
+        1000);
   });
 
   test('troca de clube não transporta orçamento nem propostas antigas', () {

@@ -72,6 +72,23 @@ abstract final class DailyCareerEngine {
     if (managerAdvance.event != null) events.add(managerAdvance.event!);
 
     next = ClubAdministrationEngine.advanceDay(next);
+    if (next.managerEmployed) {
+      final free = MarketCareerEngine.availableCash(next, next.userClubId);
+      final beforeFree = MarketCareerEngine.availableCash(state, next.userClubId);
+      if (free < 0 && (beforeFree >= 0 || next.currentDate.day == 1)) {
+        final date = next.currentDate;
+        final id = 'financial-pressure-${next.userClubId}-${date.year}-${date.month}';
+        if (!next.allNews.any((event) => event.id == id)) {
+          events.add(CareerEvent(
+            id: id, date: date, type: CareerEventType.info,
+            title: 'Alerta de caixa comprometido',
+            message: 'O saldo após os compromissos está negativo. '
+                'Priorize receitas e vendas; gastos que exigem caixa livre ficam restritos.',
+            clubId: next.userClubId, amount: free,
+          ));
+        }
+      }
+    }
 
     final retained = CareerNewsArchive.append(
       recent: next.news,

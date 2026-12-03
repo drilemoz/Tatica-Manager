@@ -148,6 +148,27 @@ void main() {
     _expectNoDuplicatePlayers(result.clubs, result.freeAgents);
   });
 
+  test('CPU não contrata nem renova usando caixa comprometido', () {
+    final career = _career('cpu-reserved-cash');
+    final buyer = _withoutPosition(
+      career.clubs[1], PlayerPosition.gol, limit: 19,
+    );
+    final free = _freeGoalkeeper(career, id: 'reserved-gol', buyer: buyer);
+    final result = CpuManagerEngine.runRound(
+      clubs: [career.userClub, buyer],
+      freeAgents: [free],
+      userClubId: career.userClubId,
+      season: career.season,
+      round: 1,
+      currentDate: DateTime(career.season, 3, 15),
+      reservedCash: {buyer.id: buyer.money},
+    );
+    expect(result.moves, isEmpty);
+    expect(result.freeAgents.single.id, free.id);
+    expect(result.clubs.last.money, buyer.money);
+    expect(result.clubs.last.squad.length, buyer.squad.length);
+  });
+
   test('CPU busca transferência quando vendedor possui atleta negociável', () {
     final career = _career('cpu-transfer');
     final buyer = _withoutPosition(
