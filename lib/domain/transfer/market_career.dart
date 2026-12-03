@@ -368,20 +368,20 @@ class PlayerPreContract {
   const PlayerPreContract({required this.playerId, required this.playerName,
     required this.fromClubId, required this.toClubId, required this.startSeason,
     required this.endSeason, required this.salary, required this.signingBonus,
-    this.status = PreContractStatus.pending});
+    this.status = PreContractStatus.pending, this.agentCommission = 0});
   final String playerId, playerName, fromClubId, toClubId;
-  final int startSeason, endSeason, salary, signingBonus;
+  final int startSeason, endSeason, salary, signingBonus, agentCommission;
   final PreContractStatus status;
   String get id => 'precontract-$playerId-$startSeason-$toClubId';
   bool get pending => status == PreContractStatus.pending;
   PlayerPreContract withStatus(PreContractStatus next) => PlayerPreContract(
     playerId: playerId, playerName: playerName, fromClubId: fromClubId,
     toClubId: toClubId, startSeason: startSeason, endSeason: endSeason,
-    salary: salary, signingBonus: signingBonus, status: next);
+    salary: salary, signingBonus: signingBonus, agentCommission: agentCommission, status: next);
   Map<String, dynamic> toJson() => {
     'playerId': playerId, 'playerName': playerName, 'fromClubId': fromClubId,
     'toClubId': toClubId, 'startSeason': startSeason, 'endSeason': endSeason,
-    'salary': salary, 'signingBonus': signingBonus, 'status': status.name,
+    'salary': salary, 'signingBonus': signingBonus, 'agentCommission': agentCommission, 'status': status.name,
   };
   factory PlayerPreContract.fromJson(Map<String, dynamic> json) => PlayerPreContract(
     playerId: json['playerId'] as String? ?? '',
@@ -392,10 +392,12 @@ class PlayerPreContract {
     endSeason: json['endSeason'] as int? ?? 0,
     salary: json['salary'] as int? ?? 0,
     signingBonus: json['signingBonus'] as int? ?? 0,
+    agentCommission: json['agentCommission'] as int? ?? 0,
     status: PreContractStatus.values.firstWhere((s) => s.name == json['status'],
       orElse: () => PreContractStatus.cancelled),
   );
   bool get isValid => playerId.isNotEmpty && fromClubId.isNotEmpty &&
       toClubId.isNotEmpty && fromClubId != toClubId && startSeason > 0 &&
-      endSeason >= startSeason && salary > 0 && signingBonus >= 0;
+      endSeason >= startSeason && salary > 0 && signingBonus >= 0 &&
+      agentCommission >= 0 && agentCommission <= signingBonus;
 }

@@ -93,6 +93,10 @@ class _NegotiationsTabState extends ConsumerState<_NegotiationsTab> {
   @override
   Widget build(BuildContext context) {
     final negotiations = widget.career.transferNegotiations.where((item) {
+      if (item.fromClubId != widget.career.userClubId &&
+          item.toClubId != widget.career.userClubId) {
+        return false;
+      }
       return switch (_filter) {
         _NegotiationFilter.all => true,
         _NegotiationFilter.received =>
@@ -134,7 +138,7 @@ class _NegotiationsTabState extends ConsumerState<_NegotiationsTab> {
           Card(child: ListTile(
             leading: const Icon(Icons.event_available_outlined),
             title: Text(agreement.playerName),
-            subtitle: Text('Pré-contrato • ${agreement.startSeason}–${agreement.endSeason} • ${formatMoney(agreement.salary)}/mês\nLuvas pagas: ${formatMoney(agreement.signingBonus)}'),
+            subtitle: Text('Pré-contrato • ${agreement.startSeason}–${agreement.endSeason} • ${formatMoney(agreement.salary)}/mês\nPacote pago: ${formatMoney(agreement.signingBonus)} (comissão ${formatMoney(agreement.agentCommission)})'),
             trailing: Text(switch (agreement.status) {
               PreContractStatus.pending => 'Agendado',
               PreContractStatus.activated => 'Concluído',

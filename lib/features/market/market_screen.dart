@@ -14,6 +14,7 @@ import '../../domain/season/career_state.dart';
 import '../../domain/transfer/market_career.dart';
 import '../../domain/transfer/transfer.dart';
 import '../../game/transfer/market_career_engine.dart';
+import '../../game/player/player_market_behavior_engine.dart';
 import '../../game/contract/pre_contract_engine.dart';
 import '../../game/contract/contract_engine.dart';
 import '../../game/transfer/transfer_engine.dart';

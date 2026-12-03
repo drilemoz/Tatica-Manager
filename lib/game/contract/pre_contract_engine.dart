@@ -1,3 +1,7 @@
+import 'dart:math';
+
+import '../../domain/club/club.dart';
+import '../../domain/player/player.dart';
 import '../../domain/contract/contract.dart';
 import '../../domain/finance/finance.dart';
 import '../../domain/season/career_state.dart';
@@ -5,8 +9,18 @@ import '../../domain/transfer/market_career.dart';
 import '../transfer/market_career_engine.dart';
 import '../lineup/lineup_engine.dart';
 import 'contract_engine.dart';
+import '../player/player_market_behavior_engine.dart';
 
 abstract final class PreContractEngine {
+  /// Comissão incluída nas luvas totais, sem débito adicional.
+  static int agentCommission(int signingBonus) => max(0, signingBonus) ~/ 20;
+
+  static int interestSalary(Player player, Club buyer, Club seller) {
+    final interest = PlayerMarketBehaviorEngine.moveInterest(player, buyer, seller);
+    final premium = max(0, 35 - interest);
+    return (ContractEngine.expectedSalary(player) * (1 + premium * .004)).ceil();
+  }
+
   /// Calendário do jogo: vínculos terminam em 31/12; pré-contrato a partir
   /// de 1/7, inclusive fora das janelas. Não há transferência imediata.
   static bool eligible(CareerState state, String playerId) =>
@@ -46,6 +60,10 @@ abstract final class PreContractEngine {
     final seller = state.clubs.firstWhere((club) => club.id != buyer.id &&
         club.squad.any((p) => p.id == playerId && p.loan == null && p.contract.endSeason == state.season));
     final player = seller.squad.firstWhere((p) => p.id == playerId);
+    final minimum = interestSalary(player, buyer, seller);
+    if (salary < minimum) {
+      throw StateError('O jogador exige salário de R\$ $minimum para aceitar o destino.');
+    }
     final available = MarketCareerEngine.availableCash(state, buyer.id);
     final result = ContractEngine.negotiate(player: player,
       proposal: ContractProposal(salary: salary, years: years),
@@ -59,14 +77,14 @@ abstract final class PreContractEngine {
     }
     final agreement = PlayerPreContract(playerId: playerId, playerName: player.displayName,
       fromClubId: seller.id, toClubId: buyer.id, startSeason: state.season + 1,
-      endSeason: state.season + years, salary: salary, signingBonus: bonus);
+      endSeason: state.season + years, salary: salary, signingBonus: bonus, agentCommission: agentCommission(bonus));
     final next = state.copyWith(
       clubs: state.clubs.map((club) => club.id == buyer.id ?
         club.copyWith(money: club.money - bonus) : club).toList(),
       preContracts: [...state.preContracts, agreement],
       finances: [...state.finances, if (buyer.id == state.userClubId) FinanceTransaction(id: agreement.id,
         season: state.season, round: state.currentRound, createdAt: state.currentDate,
-        kind: FinanceKind.signingBonus, description: 'Luvas de pré-contrato — ${player.displayName}',
+        kind: FinanceKind.signingBonus, description: 'Luvas de pré-contrato (inclui comissão) — ${player.displayName}',
         amount: -bonus)],
     );
     return MarketCareerEngine.reconcileTransferBudgets(next);

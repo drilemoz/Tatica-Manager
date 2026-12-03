@@ -13,6 +13,7 @@ import '../../domain/season/competition_state.dart';
 import '../../domain/transfer/market_career.dart';
 import '../contract/contract_engine.dart';
 import '../cpu/cpu_pre_contract_engine.dart';
+import '../cpu/cpu_loan_market_engine.dart';
 import '../contract/contract_lifecycle_engine.dart';
 import '../competition/competition_calendar_engine.dart';
 import '../competition/competition_schedule_engine.dart';
@@ -253,7 +254,9 @@ abstract final class SeasonEngine {
       next = market.state;
       final preContracts = CpuPreContractEngine.review(next);
       next = preContracts.state;
-      final dayEvents = [...market.events, ...preContracts.events];
+      final loans = CpuLoanMarketEngine.review(next);
+      next = loans.state;
+      final dayEvents = [...market.events, ...preContracts.events, ...loans.events];
       // Persiste notícias durante o intervalo para evitar alertas repetidos
       // de uma mesma parcela vencida em cada dia da entressafra.
       final retained = CareerNewsArchive.append(

@@ -7,11 +7,20 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.170';
+  static const String version = '0.1.1.171';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(
+      version: '0.1.1.171',
+      title: 'Mercado CPU, empresários e olheiros',
+      changes: [
+        'Empréstimos entre clubes da CPU com cláusulas e reservas financeiras.',
+        'Pré-contratos com interesse no destino e comissão dentro das luvas.',
+        'Relatórios completos com desempenho e interesse estimado.',
+      ],
+    ),
     ReleaseNote(
       version: '0.1.1.170',
       title: 'Valorização e comportamento dos jogadores',

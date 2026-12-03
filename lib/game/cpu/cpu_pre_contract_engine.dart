@@ -100,7 +100,10 @@ abstract final class CpuPreContractEngine {
             return score != 0 ? score : a.id.compareTo(b.id);
           });
         for (final player in candidates) {
-          final salary = CpuRecruitmentEngine.salaryOffer(player, buyer);
+          final seller = next.clubs.firstWhere((c) => c.squad.any((p) => p.id == player.id));
+          final offer = CpuRecruitmentEngine.salaryOffer(player, buyer, seller: seller);
+          final floor = PreContractEngine.interestSalary(player, buyer, seller);
+          final salary = offer > floor ? offer : floor;
           // Luvas são despesa contratual, não taxa de transferência.
           if (!CpuFinancialEngine.canAfford(buyer: spendable.copyWith(
               money: spendable.money - salary * 2), need: need, player: player,

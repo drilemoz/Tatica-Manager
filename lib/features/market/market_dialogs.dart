@@ -211,7 +211,8 @@ Future<void> _showPlayerMarketSheet(
     builder: (sheetContext) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -260,6 +261,13 @@ Future<void> _showPlayerMarketSheet(
                 'Salário atual ${formatMoney(player.salary)} • contrato até ${player.contract.endSeason} • condição ${player.condition}% • fadiga ${player.fatigue}%',
                 style: const TextStyle(fontSize: 11),
               ),
+            ],
+            if (report?.level == ScoutingLevel.complete) ...[
+              const SizedBox(height: 8),
+              Text('Temporada: ${player.stats.appearances} jogos • ${player.stats.minutes} min • ${player.stats.goals} gols • ${player.stats.assists} assistências'),
+              Text('Nota média: ${player.stats.appearances == 0 ? 'sem amostra' : player.stats.averageRating.toStringAsFixed(2)} • ${player.matchesWithoutOpportunity} jogos aptos sem atuar'),
+              if (career != null)
+                Text('Interesse no seu clube: ${PlayerMarketBehaviorEngine.moveInterest(player, career.userClub, entry.club)}/100 (estimativa local)'),
             ],
             if (hasPreContract) const Text('Pré-contrato já assinado.', style: TextStyle(color: AppColors.warning)),
             if (player.loan != null) ...[
@@ -342,6 +350,7 @@ Future<void> _showPlayerMarketSheet(
               ],
             ),
           ],
+          ),
         ),
       ),
     ),
@@ -686,7 +695,9 @@ extension _FirstOrNull<T> on Iterable<T> {
 Future<void> _showPreContractDialog(BuildContext context, WidgetRef ref, Player player) async {
   final career = ref.read(gameControllerProvider).career;
   if (career == null) return;
-  var salary = ContractEngine.expectedSalary(player).toString();
+  final seller = career.clubs.where((c) => c.id == player.clubId).firstOrNull;
+  var salary = (seller == null ? ContractEngine.expectedSalary(player) :
+      PreContractEngine.interestSalary(player, career.userClub, seller)).toString();
   var years = 2;
   final confirmed = await showDialog<bool>(context: context,
     builder: (dialogContext) => StatefulBuilder(builder: (context, setState) => AlertDialog(
@@ -702,7 +713,7 @@ Future<void> _showPreContractDialog(BuildContext context, WidgetRef ref, Player 
           items: [for (var y = 1; y <= 5; y++) DropdownMenuItem(value: y, child: Text('$y'))],
           onChanged: (value) => setState(() => years = value ?? 2)),
         const SizedBox(height: 8),
-        Text('Luvas imediatas: ${formatMoney((int.tryParse(salary) ?? 0) * 2)}'),
+        Text('Pacote imediato: ${formatMoney((int.tryParse(salary) ?? 0) * 2)} (comissão incluída: ${formatMoney(PreContractEngine.agentCommission((int.tryParse(salary) ?? 0) * 2))})'),
         const Text('Acordo definitivo, sujeito à validação local de salário, caixa e vagas.'),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),

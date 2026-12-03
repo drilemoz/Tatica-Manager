@@ -38,8 +38,8 @@ android {
             abiFilters.addAll(if (abi.isNullOrBlank() || abi == "universal")
                 listOf("armeabi-v7a", "arm64-v8a", "x86_64") else listOf(abi))
         }
-        versionCode = 171
-        versionName = "0.1.1.170"
+        versionCode = 172
+        versionName = "0.1.1.171"
     }
 
     signingConfigs {
