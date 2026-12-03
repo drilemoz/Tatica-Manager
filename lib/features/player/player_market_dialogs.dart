@@ -2,9 +2,50 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/state/transfer_controller.dart';
+import '../../app/widgets/game_notice_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/player/player.dart';
+
+Future<void> showExerciseLoanOptionDialog(
+  BuildContext context,
+  WidgetRef ref,
+  Player player,
+) async {
+  final loan = player.loan;
+  if (loan == null) return;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      constraints: const BoxConstraints(maxWidth: 440),
+      title: const Text('Exercer opção de compra?'),
+      content: Text(
+        'O clube pagará ${formatMoney(loan.purchaseFee)} à vista e assumirá o salário integral acordado.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Comprar'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  final result = await ref
+      .read(transferControllerProvider)
+      .exerciseLoanOption(player.id);
+  if (!context.mounted) return;
+  await showGameNotice(
+    context,
+    title: result.accepted ? 'Compra concluída' : 'Compra não realizada',
+    message: result.message,
+    icon: result.accepted ? Icons.check_circle_outline : Icons.info_outline_rounded,
+  );
+}
 
 Future<void> showRenewPlayerDialog(
   BuildContext context,

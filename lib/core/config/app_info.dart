@@ -7,11 +7,20 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.176';
+  static const String version = '0.1.1.177';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(
+      version: '0.1.1.177',
+      title: 'Correção da interface de empréstimos',
+      changes: [
+        'Centraliza a confirmação da opção de compra nos diálogos do jogador.',
+        'Exibe o resultado da compra em um aviso padrão do jogo.',
+        'Preserva o motor de transferências e o teste estrutural do mercado.',
+      ],
+    ),
     ReleaseNote(
       version: '0.1.1.176',
       title: 'Correção da análise estática',

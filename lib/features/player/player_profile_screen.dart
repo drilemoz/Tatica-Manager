@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/state/game_controller.dart';
-import '../../app/state/transfer_controller.dart';
 import '../../app/widgets/common.dart';
 import '../../app/widgets/player_avatar.dart';
 import '../../core/theme/app_colors.dart';
@@ -370,20 +369,8 @@ class PlayerProfileScreen extends ConsumerWidget {
                         player.loan!.purchaseKind == LoanPurchaseKind.option &&
                         !player.loan!.isDueOn(career.currentDate))
                       FilledButton.tonal(
-                        onPressed: () async {
-                          final confirmed = await showDialog<bool>(context: context,
-                            builder: (dialogContext) => AlertDialog(
-                              title: const Text('Exercer opção de compra?'),
-                              content: Text('O clube pagará ${formatMoney(player.loan!.purchaseFee)} à vista e assumirá o salário integral acordado.'),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-                                FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Comprar')),
-                              ],
-                            ));
-                          if (confirmed != true || !context.mounted) return;
-                          final result = await ref.read(transferControllerProvider).exerciseLoanOption(player.id);
-                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
-                        },
+                        onPressed: () =>
+                            showExerciseLoanOptionDialog(context, ref, player),
                         child: const Text('Exercer opção de compra'),
                       ),
                   ],

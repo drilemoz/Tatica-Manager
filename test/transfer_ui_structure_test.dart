@@ -16,6 +16,11 @@ void main() {
 
     expect(profile, isNot(contains('showModalBottomSheet')));
     expect(profile, isNot(contains('ScaffoldMessenger.of')));
+    expect(profile, contains('showExerciseLoanOptionDialog'));
+    expect(profile, isNot(contains('.exerciseLoanOption(')));
+    expect(playerDialogs, contains('showExerciseLoanOptionDialog'));
+    expect(playerDialogs, contains('.exerciseLoanOption(player.id)'));
+    expect(playerDialogs, contains('showGameNotice('));
     expect(playerDialogs, contains('showDialog<void>'));
     expect(playerDialogs, contains('showDialog<bool>'));
     expect(playerDialogs, contains('maxWidth: 440'));
