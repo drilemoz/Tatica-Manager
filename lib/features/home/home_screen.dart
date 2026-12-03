@@ -28,7 +28,6 @@ import '../player/player_profile_screen.dart';
 import '../rewards/reward_widgets.dart';
 import '../rewards/rewards_screen.dart';
 import '../season/season_history_screen.dart';
-import '../squad/squad_screen.dart';
 import '../standings/standings_screen.dart';
 import '../statistics/statistics_screen.dart';
 import '../stadium/stadium_screen.dart';
@@ -232,13 +231,6 @@ class HomeScreen extends ConsumerWidget {
 
                   HomeQuickAccess(
                     items: [
-                      HomeQuickAccessItem(
-                        icon: Icons.groups_2_rounded,
-                        label: 'Elenco',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const SquadScreen(showBackButton: true)),
-                        ),
-                      ),
                       HomeQuickAccessItem(
                         icon: Icons.sports_soccer_rounded,
                         label: 'Táticas',

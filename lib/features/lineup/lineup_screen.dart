@@ -96,165 +96,151 @@ class _LineupScreenState extends ConsumerState<LineupScreen> {
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) => Padding(
-          padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.topCenter,
-            child: SizedBox(
-              width: constraints.maxWidth - 20,
-              height: 710,
-              child: Column(
-                children: [
-                  ClubContextHeader(
-                    club: career.userClub,
-                    season: career.season,
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: SectionCard(
-                      padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+        child: Column(
+          children: [
+            ClubContextHeader(
+              club: career.userClub,
+              season: career.season,
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: SectionCard(
+                padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'FORMAÇÃO ATUAL',
-                                      style: TextStyle(
-                                        color: AppColors.muted,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    Text(
-                                      career.formation.label,
-                                      style: const TextStyle(
-                                        color: AppColors.green,
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ],
+                              const Text(
+                                'FORMAÇÃO ATUAL',
+                                style: TextStyle(
+                                  color: AppColors.muted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              _LineupActionButton(
-                                icon: Icons.auto_awesome_rounded,
-                                label: 'Padrões',
-                                onTap: () => ref
-                                    .read(gameControllerProvider.notifier)
-                                    .autoSelectLineup(),
-                              ),
-                              const SizedBox(width: 7),
-                              _LineupActionButton(
-                                icon: Icons.edit_outlined,
-                                label: 'Editar',
-                                onTap: () => _showFormationPicker(
-                                  context,
-                                  career.formation,
+                              Text(
+                                career.formation.label,
+                                style: const TextStyle(
+                                  color: AppColors.green,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 5),
-                          Row(
-                            children: [
-                              _SummaryPill(
-                                icon: Icons.groups_2_rounded,
-                                label: '${assignments.length}/11',
-                              ),
-                              const SizedBox(width: 6),
-                              _SummaryPill(
-                                icon: Icons.swap_horiz_rounded,
-                                label: improvised == 0
-                                    ? 'Posições naturais'
-                                    : '$improvised improvisado${improvised == 1 ? '' : 's'}',
-                                warning: improvised > 0,
-                              ),
-                              if (suspendedCount > 0 || atRiskCount > 0) ...[
-                                const SizedBox(width: 6),
-                                _SummaryPill(
-                                  icon: suspendedCount > 0
-                                      ? Icons.gavel_rounded
-                                      : Icons.style_rounded,
-                                  label: suspendedCount > 0
-                                      ? '$suspendedCount suspenso${suspendedCount == 1 ? '' : 's'}'
-                                      : '$atRiskCount pendurado${atRiskCount == 1 ? '' : 's'}',
-                                  warning: true,
-                                ),
-                              ],
-                            ],
+                        ),
+                        _LineupActionButton(
+                          icon: Icons.auto_awesome_rounded,
+                          label: 'Padrões',
+                          onTap: () => ref
+                              .read(gameControllerProvider.notifier)
+                              .autoSelectLineup(),
+                        ),
+                        const SizedBox(width: 7),
+                        _LineupActionButton(
+                          icon: Icons.edit_outlined,
+                          label: 'Editar',
+                          onTap: () => _showFormationPicker(
+                            context,
+                            career.formation,
                           ),
-                          const SizedBox(height: 6),
-                          Expanded(
-                            child: CompactFormationPitch(
-                              assignments: assignments,
-                              accent: accent,
-                              disciplines: disciplineByPlayer,
-                              onPlayerTap: (assignment) => _chooseReplacement(
-                                context,
-                                career.userClub.squad,
-                                career.starterIds,
-                                assignment,
-                                accent,
-                                suspended,
-                              ),
-                              onPlayerLongPress: (assignment) =>
-                                  Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => PlayerProfileScreen(
-                                    playerId: assignment.player.id,
-                                  ),
-                                ),
-                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _SummaryPill(
+                          icon: Icons.groups_2_rounded,
+                          label: '${assignments.length}/11',
+                        ),
+                        _SummaryPill(
+                          icon: Icons.swap_horiz_rounded,
+                          label: improvised == 0
+                              ? 'Posições naturais'
+                              : '$improvised improvisado${improvised == 1 ? '' : 's'}',
+                          warning: improvised > 0,
+                        ),
+                        if (suspendedCount > 0 || atRiskCount > 0)
+                          _SummaryPill(
+                            icon: suspendedCount > 0
+                                ? Icons.gavel_rounded
+                                : Icons.style_rounded,
+                            label: suspendedCount > 0
+                                ? '$suspendedCount suspenso${suspendedCount == 1 ? '' : 's'}'
+                                : '$atRiskCount pendurado${atRiskCount == 1 ? '' : 's'}',
+                            warning: true,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: CompactFormationPitch(
+                        assignments: assignments,
+                        accent: accent,
+                        disciplines: disciplineByPlayer,
+                        onPlayerTap: (assignment) => _chooseReplacement(
+                          context,
+                          career.userClub.squad,
+                          career.starterIds,
+                          assignment,
+                          accent,
+                          suspended,
+                        ),
+                        onPlayerLongPress: (assignment) =>
+                            Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PlayerProfileScreen(
+                              playerId: assignment.player.id,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  const SizedBox(
-                    height: 18,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Toque para trocar • segure para abrir o perfil.',
-                        style: TextStyle(color: AppColors.muted, fontSize: 10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  SizedBox(
-                    height: 150,
-                    child: _BenchPager(
-                      players: benchPlayers,
-                      availableIds:
-                          availableBench.map((player) => player.id).toSet(),
-                      availableCount: availableBench.length,
-                      disciplines: disciplineByPlayer,
-                      formationLabel: career.formation.label,
-                      page: _benchPage,
-                      onPageChanged: (value) =>
-                          setState(() => _benchPage = value),
-                      onPlayerTap: (player) => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => PlayerProfileScreen(
-                            playerId: player.id,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: 5),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Toque para trocar • segure para abrir o perfil.',
+                style: TextStyle(color: AppColors.muted, fontSize: 10),
+              ),
+            ),
+            const SizedBox(height: 5),
+            SizedBox(
+              height: 146,
+              child: _BenchPager(
+                players: benchPlayers,
+                availableIds:
+                    availableBench.map((player) => player.id).toSet(),
+                availableCount: availableBench.length,
+                disciplines: disciplineByPlayer,
+                formationLabel: career.formation.label,
+                page: _benchPage,
+                onPageChanged: (value) =>
+                    setState(() => _benchPage = value),
+                onPlayerTap: (player) => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PlayerProfileScreen(
+                      playerId: player.id,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -8,14 +8,18 @@
 - **Produto:** Tática Manager
 - **Repositório oficial:** https://github.com/adriedsonlemoz/Tatica-Manager
 - **Stack:** Flutter + Dart, Riverpod, SQLite (`sqflite`) e Flame para a representação 2D da partida
-- **Release deste handoff:** `0.1.1.149`
-- **Android versionCode:** `150`
+- **Release deste handoff:** `0.1.1.150`
+- **Android versionCode:** `151`
 - **Orientação:** somente retrato
 - **Objetivo:** jogo de gestão de futebol com carreira de várias temporadas; a base atual possui liga nacional de 20 clubes, mas os sistemas devem permanecer preparados para múltiplas ligas, além de mercado, contratos, finanças, táticas, escalação e partida 2D.
 
 
 
 
+
+## Estado funcional da release 0.1.1.150
+
+Ajustes de legibilidade em Mais e Configurações, cinco atalhos na Home, aproveitamento da altura na Escalação e menor margem inferior no Elenco. O workflow 104 falhou por `sdkmanager: command not found`; a configuração explícita do Android SDK foi adicionada antes da instalação da plataforma 36. O novo CI e o layout ainda precisam ser testados em execução. Motor, saves e importação preservados.
 
 ## Estado funcional da release 0.1.1.149
 
@@ -1197,12 +1201,12 @@ Arquivos relevantes:
 Para esta release:
 
 ```text
-release/versionName: 0.1.1.149
-versionCode:         150
-pubspec:             0.1.1+150
+release/versionName: 0.1.1.150
+versionCode:         151
+pubspec:             0.1.1+151
 ```
 
-A próxima alteração/entrega normalmente deve virar `0.1.1.150` e usar um `versionCode` maior que 150.
+A próxima alteração/entrega normalmente deve virar `0.1.1.151` e usar um `versionCode` maior que 151.
 
 Nunca altere somente o nome do ZIP para simular uma versão nova.
 

@@ -68,6 +68,7 @@ class MoreScreen extends ConsumerWidget {
               'MAIS',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w900,
+                    fontSize: 20,
                   ),
             ),
           ],
@@ -76,13 +77,13 @@ class MoreScreen extends ConsumerWidget {
           career.managerEmployed
               ? '${career.userClub.name} • temporada ${career.season}'
               : '${career.manager.preferredName} • sem clube • temporada ${career.season}',
-          style: const TextStyle(color: AppColors.muted),
+          style: const TextStyle(color: AppColors.muted, fontSize: 13),
         ),
         const SizedBox(height: 10),
-        SectionCard(padding: const EdgeInsets.all(12), child: Row(children: [
-          Image.asset('assets/brand/tatica-manager-icon.png', width: 42, height: 42),
+        SectionCard(padding: const EdgeInsets.all(14), child: Row(children: [
+          Image.asset('assets/brand/tatica-manager-icon.png', width: 48, height: 48),
           const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Tática Manager', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), Text('Gerencie. Escala. Vence.', style: TextStyle(color: AppColors.green))])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Tática Manager', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)), const SizedBox(height: 2), Text('Gerencie. Escala. Vence.', style: TextStyle(color: AppColors.green, fontSize: 14, fontWeight: FontWeight.w600))])),
         ])),
         const SizedBox(height: 8),
         ...items.map((item) => SectionCard(
@@ -91,12 +92,12 @@ class MoreScreen extends ConsumerWidget {
           child: ListTile(
             dense: true,
             visualDensity: VisualDensity.compact,
-            minTileHeight: 52,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            leading: Container(width: 36, height: 36, alignment: Alignment.center, decoration: BoxDecoration(color: AppColors.green.withValues(alpha: .10), borderRadius: BorderRadius.circular(10)), child: Icon(item.icon, size: 22, color: AppColors.green)),
-            title: Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            trailing: const Icon(Icons.chevron_right_rounded, size: 22),
+            minTileHeight: 68,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            leading: Container(width: 42, height: 42, alignment: Alignment.center, decoration: BoxDecoration(color: AppColors.green.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)), child: Icon(item.icon, size: 24, color: AppColors.green)),
+            title: Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            subtitle: Text(item.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+            trailing: const Icon(Icons.chevron_right_rounded, size: 24),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => item.page)),
           ),
         )),

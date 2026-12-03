@@ -4,8 +4,8 @@ Reconstrução do Tática Manager em Flutter + Dart, com foco mobile-first, modo
 
 Repositório oficial: https://github.com/adriedsonlemoz/Tatica-Manager
 
-**Release atual:** `0.1.1.149`
-**Android versionCode:** `150`
+**Release atual:** `0.1.1.150`
+**Android versionCode:** `151`
 
 ## Fonte oficial de versão
 
@@ -13,15 +13,22 @@ A versão visível da release é definida pelo arquivo `VERSION`. O `tool/versio
 
 Arquivos de identificação/versionamento incluídos no projeto:
 
-- `VERSION` — fonte canônica da versão visível (`0.1.1.149`);
+- `VERSION` — fonte canônica da versão visível (`0.1.1.150`);
 - `app.json` — identidade externa do aplicativo;
-- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+150`);
-- Android — plataforma versionada no repositório, com `versionName 0.1.1.149` e `versionCode 150`;
+- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+151`);
+- Android — plataforma versionada no repositório, com `versionName 0.1.1.150` e `versionCode 151`;
 - iOS — catálogo `AppIcon.appiconset` com todos os tamanhos já versionado; a estrutura Xcode completa será sincronizada quando a plataforma iOS for adicionada;
 - GitHub Actions — valida a versão embutida no APK antes de publicar o Artifact.
 
-> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.149`, o pubspec é `0.1.1+150`; a próxima entrega normalmente será `0.1.1.150`.
+> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.150`, o pubspec é `0.1.1+151`; a próxima entrega normalmente será `0.1.1.151`.
 
+
+## Interface e correção do workflow — 0.1.1.150
+
+- Menu Mais e Configurações com letras e ícones maiores; configurações com rolagem natural.
+- Cinco atalhos na Home, sem duplicar Elenco da navegação inferior.
+- Escalação usa a altura disponível; redução da margem inferior do Elenco.
+- Configuração explícita das ferramentas do Android SDK no CI, corrigindo `sdkmanager: command not found` (workflow 104).
 
 ## Distribuição AL Sistemas — 0.1.1.149
 

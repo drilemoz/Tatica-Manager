@@ -117,7 +117,7 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         children: [
           if (showSearch) ...[
             TextField(

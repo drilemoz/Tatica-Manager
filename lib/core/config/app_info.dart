@@ -7,11 +7,20 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.149';
+  static const String version = '0.1.1.150';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(
+      version: '0.1.1.150',
+      title: 'Interface e geração de APK',
+      changes: [
+        'Letras e ícones maiores em Mais e Configurações.',
+        'Cinco atalhos na Home e melhor aproveitamento da área de escalação.',
+        'Corrige a configuração do Android SDK no workflow de APK.',
+      ],
+    ),
     ReleaseNote(
       version: '0.1.1.149',
       title: 'Distribuição AL Sistemas',
@@ -28,15 +37,6 @@ abstract final class AppInfo {
         'Remove o fallback para a voz TTS antiga do Android nos eventos da partida.',
         'Converte as 15 locuções oficiais para WAV PCM 48 kHz estéreo para maior compatibilidade.',
         'Se uma locução oficial falhar, o evento fica sem voz em vez de usar uma voz diferente.',
-      ],
-    ),
-    ReleaseNote(
-      version: '0.1.1.147',
-      title: 'Correção do Build 100',
-      changes: [
-        'Corrige o único teste de metadados que bloqueava o pipeline após a atualização das locuções.',
-        'Mantém em Sobre / Novidades apenas as três releases mais recentes, como definido pelo teste do projeto.',
-        'Preserva integralmente as 15 locuções, os novos efeitos e a mixagem de áudio da partida.',
       ],
     ),
   ];

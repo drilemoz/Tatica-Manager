@@ -36,194 +36,182 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return PremiumScaffold(
       appBar: const GameTopBar(title: 'Configurações'),
       safeBottom: true,
-      body: LayoutBuilder(
-        builder: (context, constraints) => Padding(
-          padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.topCenter,
-            child: SizedBox(
-              width: constraints.maxWidth - 20,
-              height: 756,
-              child: Column(
-                children: [
-                  _SettingsSection(
-                    icon: Icons.settings_rounded,
-                    title: 'JOGO',
-                    children: [
-                      _SwitchSettingRow(
-                        icon: Icons.mic_none_rounded,
-                        title: 'Narração',
-                        subtitle: 'Voz nos principais lances da partida',
-                        value: audio.narrationEnabled,
-                        onChanged: (value) => _update(
-                          settings.copyWith(
-                            audio: audio.copyWith(narrationEnabled: value),
-                          ),
-                        ),
-                      ),
-                      _SwitchSettingRow(
-                        icon: Icons.gamepad_outlined,
-                        title: 'Sons da interface',
-                        subtitle: 'Toques, navegação e confirmações',
-                        value: audio.interfaceEnabled,
-                        onChanged: settings.sound
-                            ? (value) => _update(
-                                  settings.copyWith(
-                                    audio: audio.copyWith(
-                                      interfaceEnabled: value,
-                                    ),
-                                  ),
-                                )
-                            : null,
-                      ),
-                      _SwitchSettingRow(
-                        icon: Icons.music_note_rounded,
-                        title: 'Música dos menus',
-                        subtitle: 'Trilhas durante a navegação',
-                        value: audio.musicEnabled,
-                        onChanged: settings.sound
-                            ? (value) => _update(
-                                  settings.copyWith(
-                                    audio: audio.copyWith(musicEnabled: value),
-                                  ),
-                                )
-                            : null,
-                      ),
-                      _SwitchSettingRow(
-                        icon: Icons.vibration_rounded,
-                        title: 'Vibração',
-                        subtitle: 'Feedback tátil somente em gols',
-                        value: settings.haptics,
-                        onChanged: (value) =>
-                            _update(settings.copyWith(haptics: value)),
-                      ),
-                    ],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+        children: [
+          _SettingsSection(
+            icon: Icons.settings_rounded,
+            title: 'JOGO',
+            children: [
+              _SwitchSettingRow(
+                icon: Icons.mic_none_rounded,
+                title: 'Narração',
+                subtitle: 'Voz nos principais lances da partida',
+                value: audio.narrationEnabled,
+                onChanged: (value) => _update(
+                  settings.copyWith(
+                    audio: audio.copyWith(narrationEnabled: value),
                   ),
-                  const SizedBox(height: 7),
-                  _SettingsSection(
-                    icon: Icons.volume_up_rounded,
-                    title: 'ÁUDIO',
-                    trailing: Switch.adaptive(
-                      value: settings.sound,
-                      onChanged: (value) =>
-                          _update(settings.copyWith(sound: value)),
-                    ),
-                    children: [
-                      _VolumeSettingRow(
-                        icon: Icons.volume_up_rounded,
-                        title: 'Volume geral',
-                        value: audio.masterVolume,
-                        enabled: settings.sound,
-                        onChanged: (value) => _update(
-                          settings.copyWith(
-                            audio: audio.copyWith(masterVolume: value),
-                          ),
-                        ),
-                      ),
-                      _VolumeSettingRow(
-                        icon: Icons.music_note_rounded,
-                        title: 'Volume da música',
-                        value: audio.musicVolume,
-                        enabled: settings.sound && audio.musicEnabled,
-                        onChanged: (value) => _update(
-                          settings.copyWith(
-                            audio: audio.copyWith(musicVolume: value),
-                          ),
-                        ),
-                      ),
-                      _NavigationSettingRow(
-                        icon: Icons.tune_rounded,
-                        title: 'Controles avançados de áudio',
-                        subtitle: 'Partida, narração, playlist e sons próprios',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const AudioSettingsScreen(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  _SettingsSection(
-                    icon: Icons.sports_soccer_rounded,
-                    title: 'PARTIDA',
-                    children: [
-                      _SegmentSettingRow<int>(
-                        icon: Icons.speed_rounded,
-                        title: 'Velocidade da partida',
-                        values: const [1, 2, 4],
-                        selected: settings.matchSpeed,
-                        label: (value) => '${value}x',
-                        onSelected: (value) =>
-                            _update(settings.copyWith(matchSpeed: value)),
-                      ),
-                      _SegmentSettingRow<int>(
-                        icon: Icons.timer_outlined,
-                        title: 'Duração por tempo',
-                        values: MatchDurationPreset.values
-                            .map((preset) => preset.minutes)
-                            .toList(),
-                        selected: settings.matchDurationMinutes,
-                        label: (value) => '$value min',
-                        onSelected: (value) => _update(
-                          settings.copyWith(matchDurationMinutes: value),
-                        ),
-                      ),
-                      _NavigationSettingRow(
-                        icon: Icons.sports_soccer_rounded,
-                        title: 'Bola da partida',
-                        subtitle: MatchBallStyleSpec.resolve(
-                          settings.matchBallStyle,
-                        ).label,
-                        valueColor: AppColors.green,
-                        onTap: () => _showBallPicker(settings),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  _SettingsSection(
-                    icon: Icons.person_outline_rounded,
-                    title: 'CONTA E DADOS',
-                    children: [
-                      _NavigationSettingRow(
-                        icon: Icons.person_outline_rounded,
-                        title: 'Perfil do treinador',
-                        subtitle: career.manager.preferredName,
-                        onTap: _showManagerOptions,
-                      ),
-                      _NavigationSettingRow(
-                        icon: Icons.save_outlined,
-                        title: 'Carreira atual',
-                        subtitle: career.careerName,
-                        onTap: () => _showCareerActions(career),
-                      ),
-                      _NavigationSettingRow(
-                        icon: Icons.system_update,
-                        title: 'Atualizações',
-                        subtitle: 'Verificar nova versão',
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateScreen())),
-                      ),
-                      _NavigationSettingRow(
-                        icon: Icons.info_outline_rounded,
-                        title: 'Sobre o jogo',
-                        subtitle: 'Novidades, contato e apoio',
-                        onTap: () => _showNews(context),
-                        onLongPress: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const DiagnosticScreen(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  _SettingsFooter(version: AppInfo.version),
-                ],
+                ),
               ),
-            ),
+              _SwitchSettingRow(
+                icon: Icons.gamepad_outlined,
+                title: 'Sons da interface',
+                subtitle: 'Toques, navegação e confirmações',
+                value: audio.interfaceEnabled,
+                onChanged: settings.sound
+                    ? (value) => _update(
+                          settings.copyWith(
+                            audio: audio.copyWith(
+                              interfaceEnabled: value,
+                            ),
+                          ),
+                        )
+                    : null,
+              ),
+              _SwitchSettingRow(
+                icon: Icons.music_note_rounded,
+                title: 'Música dos menus',
+                subtitle: 'Trilhas durante a navegação',
+                value: audio.musicEnabled,
+                onChanged: settings.sound
+                    ? (value) => _update(
+                          settings.copyWith(
+                            audio: audio.copyWith(musicEnabled: value),
+                          ),
+                        )
+                    : null,
+              ),
+              _SwitchSettingRow(
+                icon: Icons.vibration_rounded,
+                title: 'Vibração',
+                subtitle: 'Feedback tátil somente em gols',
+                value: settings.haptics,
+                onChanged: (value) =>
+                    _update(settings.copyWith(haptics: value)),
+              ),
+            ],
           ),
-        ),
+          const SizedBox(height: 10),
+          _SettingsSection(
+            icon: Icons.volume_up_rounded,
+            title: 'ÁUDIO',
+            trailing: Switch.adaptive(
+              value: settings.sound,
+              onChanged: (value) =>
+                  _update(settings.copyWith(sound: value)),
+            ),
+            children: [
+              _VolumeSettingRow(
+                icon: Icons.volume_up_rounded,
+                title: 'Volume geral',
+                value: audio.masterVolume,
+                enabled: settings.sound,
+                onChanged: (value) => _update(
+                  settings.copyWith(
+                    audio: audio.copyWith(masterVolume: value),
+                  ),
+                ),
+              ),
+              _VolumeSettingRow(
+                icon: Icons.music_note_rounded,
+                title: 'Volume da música',
+                value: audio.musicVolume,
+                enabled: settings.sound && audio.musicEnabled,
+                onChanged: (value) => _update(
+                  settings.copyWith(
+                    audio: audio.copyWith(musicVolume: value),
+                  ),
+                ),
+              ),
+              _NavigationSettingRow(
+                icon: Icons.tune_rounded,
+                title: 'Controles avançados de áudio',
+                subtitle: 'Partida, narração, playlist e sons próprios',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const AudioSettingsScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _SettingsSection(
+            icon: Icons.sports_soccer_rounded,
+            title: 'PARTIDA',
+            children: [
+              _SegmentSettingRow<int>(
+                icon: Icons.speed_rounded,
+                title: 'Velocidade da partida',
+                values: const [1, 2, 4],
+                selected: settings.matchSpeed,
+                label: (value) => '${value}x',
+                onSelected: (value) =>
+                    _update(settings.copyWith(matchSpeed: value)),
+              ),
+              _SegmentSettingRow<int>(
+                icon: Icons.timer_outlined,
+                title: 'Duração por tempo',
+                values: MatchDurationPreset.values
+                    .map((preset) => preset.minutes)
+                    .toList(),
+                selected: settings.matchDurationMinutes,
+                label: (value) => '$value min',
+                onSelected: (value) => _update(
+                  settings.copyWith(matchDurationMinutes: value),
+                ),
+              ),
+              _NavigationSettingRow(
+                icon: Icons.sports_soccer_rounded,
+                title: 'Bola da partida',
+                subtitle: MatchBallStyleSpec.resolve(
+                  settings.matchBallStyle,
+                ).label,
+                valueColor: AppColors.green,
+                onTap: () => _showBallPicker(settings),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _SettingsSection(
+            icon: Icons.person_outline_rounded,
+            title: 'CONTA E DADOS',
+            children: [
+              _NavigationSettingRow(
+                icon: Icons.person_outline_rounded,
+                title: 'Perfil do treinador',
+                subtitle: career.manager.preferredName,
+                onTap: _showManagerOptions,
+              ),
+              _NavigationSettingRow(
+                icon: Icons.save_outlined,
+                title: 'Carreira atual',
+                subtitle: career.careerName,
+                onTap: () => _showCareerActions(career),
+              ),
+              _NavigationSettingRow(
+                icon: Icons.system_update,
+                title: 'Atualizações',
+                subtitle: 'Verificar nova versão',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateScreen())),
+              ),
+              _NavigationSettingRow(
+                icon: Icons.info_outline_rounded,
+                title: 'Sobre o jogo',
+                subtitle: 'Novidades, contato e apoio',
+                onTap: () => _showNews(context),
+                onLongPress: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const DiagnosticScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _SettingsFooter(version: AppInfo.version),
+        ],
       ),
     );
   }
@@ -540,20 +528,20 @@ class _SettingsSection extends StatelessWidget {
         child: Column(
           children: [
             SizedBox(
-              height: 30,
+              height: 52,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
                     Container(
-                      width: 24,
-                      height: 24,
+                      width: 30,
+                      height: 30,
                       alignment: Alignment.center,
                       decoration: const BoxDecoration(
                         color: AppColors.greenSoft,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(icon, color: AppColors.green, size: 16),
+                      child: Icon(icon, color: AppColors.green, size: 18),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -561,19 +549,19 @@ class _SettingsSection extends StatelessWidget {
                         title,
                         style: const TextStyle(
                           color: AppColors.green,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
                     if (trailing != null)
-                      SizedBox(height: 30, child: FittedBox(child: trailing!)),
+                      SizedBox(height: 52, child: FittedBox(child: trailing!)),
                   ],
                 ),
               ),
             ),
             Container(
-              margin: const EdgeInsets.fromLTRB(8, 0, 8, 7),
+              margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
               decoration: BoxDecoration(
                 color: AppColors.surfaceRaised.withValues(alpha: .62),
                 borderRadius: BorderRadius.circular(9),
@@ -615,12 +603,12 @@ class _SettingRowShell extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: SizedBox(
-          height: 38,
+          height: 52,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(
               children: [
-                Icon(icon, color: AppColors.green, size: 20),
+                Icon(icon, color: AppColors.green, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -632,7 +620,7 @@ class _SettingRowShell extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -643,7 +631,7 @@ class _SettingRowShell extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppColors.muted,
-                            fontSize: 10,
+                            fontSize: 11,
                           ),
                         ),
                     ],
@@ -679,7 +667,7 @@ class _SwitchSettingRow extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         trailing: SizedBox(
-          width: 44,
+          width: 48,
           child: FittedBox(
             child: Switch.adaptive(value: value, onChanged: onChanged),
           ),
@@ -707,7 +695,7 @@ class _VolumeSettingRow extends StatelessWidget {
         icon: icon,
         title: title,
         trailing: SizedBox(
-          width: 180,
+          width: 188,
           child: Row(
             children: [
               Expanded(
@@ -717,13 +705,13 @@ class _VolumeSettingRow extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 34,
+                width: 38,
                 child: Text(
                   '${(value * 100).round()}%',
                   textAlign: TextAlign.right,
                   style: TextStyle(
                     color: enabled ? AppColors.green : AppColors.muted,
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -759,12 +747,12 @@ class _SegmentSettingRow<T> extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var index = 0; index < values.length; index++) ...[
-              if (index > 0) const SizedBox(width: 4),
+              if (index > 0) const SizedBox(width: 6),
               InkWell(
                 onTap: () => onSelected(values[index]),
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                   decoration: BoxDecoration(
                     color: values[index] == selected
                         ? AppColors.green.withValues(alpha: .16)
@@ -782,7 +770,7 @@ class _SegmentSettingRow<T> extends StatelessWidget {
                       color: values[index] == selected
                           ? AppColors.green
                           : AppColors.muted,
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -821,7 +809,7 @@ class _NavigationSettingRow extends StatelessWidget {
         trailing: Icon(
           Icons.chevron_right_rounded,
           color: valueColor ?? AppColors.muted,
-          size: 20,
+          size: 22,
         ),
       );
 }
@@ -833,7 +821,7 @@ class _SettingsFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 38,
+        height: 52,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -843,11 +831,11 @@ class _SettingsFooter extends StatelessWidget {
               height: 33,
             ),
             const SizedBox(width: 8),
-            const Text('Tática Manager', style: TextStyle(fontSize: 11)),
+            const Text('Tática Manager', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(width: 6),
             Text(
               version,
-              style: const TextStyle(color: AppColors.green, fontSize: 10),
+              style: const TextStyle(color: AppColors.green, fontSize: 11),
             ),
           ],
         ),

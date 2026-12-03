@@ -101,20 +101,20 @@ class HomeQuickAccess extends StatelessWidget {
           final useRow = items.length <= 6 && constraints.maxWidth >= 300;
           if (!useRow) {
             return SizedBox(
-              height: 72,
+              height: 82,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 6),
                 itemBuilder: (context, index) => SizedBox(
-                  width: 82,
+                  width: 88,
                   child: _QuickAccessTile(item: items[index]),
                 ),
               ),
             );
           }
           return SizedBox(
-            height: 72,
+            height: 82,
             child: Row(
               children: [
                 for (var index = 0; index < items.length; index++) ...[
@@ -160,7 +160,7 @@ class _QuickAccessTile extends StatelessWidget {
                 onTap: item.onTap,
                 borderRadius: BorderRadius.circular(12),
                 child: Ink(
-                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
@@ -173,10 +173,10 @@ class _QuickAccessTile extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(item.icon, color: AppColors.white, size: 28),
-                      const SizedBox(height: 7),
+                      Icon(item.icon, color: AppColors.white, size: 30),
+                      const SizedBox(height: 8),
                       SizedBox(
-                        height: 15,
+                        height: 18,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
@@ -185,7 +185,7 @@ class _QuickAccessTile extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: AppColors.white,
-                              fontSize: 11,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: .05,
                               height: 1,
@@ -347,7 +347,7 @@ class _NewsListTile extends StatelessWidget {
                     color: event.read
                         ? AppColors.textSecondary
                         : AppColors.white,
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight:
                         event.read ? FontWeight.w600 : FontWeight.w900,
                   ),
