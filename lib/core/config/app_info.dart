@@ -7,11 +7,29 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.168';
+  static const String version = '0.1.1.170';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(
+      version: '0.1.1.170',
+      title: 'Valorização e comportamento dos jogadores',
+      changes: [
+        'Valor de mercado por desempenho, idade e potencial.',
+        'Busca por oportunidades e interesse nas transferências permanentes.',
+        'Correção de nove lints apontados no workflow 111.',
+      ],
+    ),
+    ReleaseNote(
+      version: '0.1.1.169',
+      title: 'Planejamento e pré-contratos da CPU',
+      changes: [
+        'Pré-contratos autônomos com luvas e planejamento da próxima temporada.',
+        'Proteção salarial futura, prioridades e alternativas de contratação.',
+        'Renovações estratégicas e proteção dos atletas emprestados.',
+      ],
+    ),
     ReleaseNote(
       version: '0.1.1.168',
       title: 'Pré-contratos e vagas futuras',

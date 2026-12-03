@@ -9,6 +9,7 @@ import '../career/board_objective_engine.dart';
 import '../competition/competition_simulation_engine.dart';
 import '../contract/contract_lifecycle_engine.dart';
 import '../cpu/cpu_user_offer_engine.dart';
+import '../cpu/cpu_pre_contract_engine.dart';
 import '../cpu/cpu_financial_recovery_engine.dart';
 import '../finance/club_administration_engine.dart';
 import '../transfer/market_career_engine.dart';
@@ -85,6 +86,9 @@ abstract final class DailyCareerEngine {
     next = ClubAdministrationEngine.advanceDay(next);
     next = MarketCareerEngine.reconcileTransferBudgets(next);
     next = CpuFinancialRecoveryEngine.review(next);
+    final preContracts = CpuPreContractEngine.review(next);
+    next = preContracts.state;
+    events.addAll(preContracts.events);
     if (next.managerEmployed) {
       final free = MarketCareerEngine.availableCash(next, next.userClubId);
       final beforeFree = MarketCareerEngine.availableCash(state, next.userClubId);

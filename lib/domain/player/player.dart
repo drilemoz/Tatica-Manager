@@ -287,6 +287,7 @@ class Player {
     this.loan,
     this.customAvatarPath,
     this.recentRatings = const [],
+    this.matchesWithoutOpportunity = 0,
   });
 
   final String id;
@@ -331,6 +332,9 @@ class Player {
   /// Últimas notas do atleta, do jogo mais antigo ao mais recente. O controller
   /// de pós-jogo mantém no máximo cinco itens para representar a forma recente.
   final List<double> recentRatings;
+
+  /// Jogos consecutivos sem atuar, quando apto a jogar.
+  final int matchesWithoutOpportunity;
 
   PlayerAvailabilityStatus get availabilityStatus {
     if (injury != null) return PlayerAvailabilityStatus.injured;
@@ -387,6 +391,7 @@ class Player {
     String? customAvatarPath,
     bool clearCustomAvatar = false,
     List<double>? recentRatings,
+    int? matchesWithoutOpportunity,
   }) =>
       Player(
         id: id ?? this.id,
@@ -425,6 +430,9 @@ class Player {
         customAvatarPath:
             clearCustomAvatar ? null : (customAvatarPath ?? this.customAvatarPath),
         recentRatings: recentRatings ?? this.recentRatings,
+        matchesWithoutOpportunity: matchesWithoutOpportunity ??
+            ((clearClubId || (clubId != null && clubId != this.clubId))
+                ? 0 : this.matchesWithoutOpportunity),
       );
 
   Map<String, dynamic> toJson() => {
@@ -463,6 +471,8 @@ class Player {
         'visual': visual.toJson(),
         if (customAvatarPath != null) 'customAvatarPath': customAvatarPath,
         if (recentRatings.isNotEmpty) 'recentRatings': recentRatings,
+        if (matchesWithoutOpportunity > 0)
+          'matchesWithoutOpportunity': matchesWithoutOpportunity,
       };
 
   static List<double> _recentRatingsFromJson(Object? raw) {
@@ -537,5 +547,7 @@ class Player {
         ),
         customAvatarPath: json['customAvatarPath'] as String?,
         recentRatings: _recentRatingsFromJson(json['recentRatings']),
+        matchesWithoutOpportunity: ((json['matchesWithoutOpportunity'] as num?)
+                    ?.toInt() ?? 0).clamp(0, 30).toInt(),
       );
 }

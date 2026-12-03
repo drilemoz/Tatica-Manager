@@ -171,7 +171,8 @@ abstract final class CpuUserOfferEngine {
     final options = <CpuIncomingOffer>[];
     for (final actualBuyer in state.clubs) {
       final buyer = CpuFinancialEngine.spendableClub(actualBuyer,
-        reservedCash: MarketCareerEngine.reservedCash(state, actualBuyer.id),
+        reservedCash: MarketCareerEngine.reservedCash(state, actualBuyer.id) +
+            3 * state.pendingPreContractPayroll(actualBuyer.id),
         reservedBudget: MarketCareerEngine.reservedTransferBudget(state, actualBuyer.id),
       );
       if (buyer.id == state.userClubId ||
@@ -211,7 +212,7 @@ abstract final class CpuUserOfferEngine {
             : TransferEngine.saleOfferFee(player: player, buyer: buyer);
         final salary = isLoan
             ? player.salary
-            : CpuRecruitmentEngine.salaryOffer(player, buyer);
+            : CpuRecruitmentEngine.salaryOffer(player, buyer, seller: userClub);
         if (!CpuFinancialEngine.canAfford(
           buyer: buyer,
           need: need,
@@ -455,11 +456,14 @@ abstract final class CpuUserOfferEngine {
     final player = players.first;
     final actualBuyer = buyers.first;
     final buyer = CpuFinancialEngine.spendableClub(actualBuyer,
-      reservedCash: MarketCareerEngine.reservedCash(state, actualBuyer.id),
+      reservedCash: MarketCareerEngine.reservedCash(state, actualBuyer.id) +
+            3 * state.pendingPreContractPayroll(actualBuyer.id),
       reservedBudget: MarketCareerEngine.reservedTransferBudget(state, actualBuyer.id),
     );
     if (!MarketCareerEngine.hasSquadSpace(state, actualBuyer) ||
-        state.preContractPlayerIds.contains(player.id)) return false;
+        state.preContractPlayerIds.contains(player.id)) {
+      return false;
+    }
     final need = needForPlayer(buyer: buyer, player: player);
     if (need == null || !CpuRecruitmentEngine.isUsefulUpgrade(player, need)) {
       return false;

@@ -124,7 +124,7 @@ abstract final class CpuManagerEngine {
       if (!hasSpace(buyer)) continue;
 
       final needs = CpuSquadNeedsEngine.assess(buyer);
-      final strategy = CpuMarketStrategyEngine.build(
+      final initialStrategy = CpuMarketStrategyEngine.build(
         buyer: buyer,
         needs: needs,
         careerId: careerId,
@@ -132,21 +132,37 @@ abstract final class CpuManagerEngine {
         round: round,
         currentDate: currentDate,
       );
-      if (strategy == null) continue;
+      if (initialStrategy == null) continue;
+      var strategy = initialStrategy;
 
-      final targets = CpuRecruitmentEngine.shortlist(
+      List<CpuRecruitmentTarget> shortlistFor(CpuMarketStrategy choice) =>
+          CpuRecruitmentEngine.shortlist(
         buyer: buyer,
-        need: strategy.need,
+        need: choice.need,
         freeAgents: workingFree,
         clubs: workingClubs,
         userClubId: userClubId,
         season: season,
-        preferFreeAgents: strategy.preferFreeAgents,
-        ambitious: strategy.approach == CpuMarketApproach.ambitious,
-        randomSeed: strategy.targetSeed,
+        preferFreeAgents: choice.preferFreeAgents,
+        ambitious: choice.approach == CpuMarketApproach.ambitious,
+        randomSeed: choice.targetSeed,
         excludedPlayerIds: protectedPlayerIds,
         limit: maxTargetsPerClub,
       );
+      var targets = shortlistFor(strategy);
+      // Não abandonar o mercado se a prioridade principal não tem alvo viável.
+      if (targets.isEmpty) {
+        for (final need in needs.where((n) => n.position != initialStrategy.need.position)) {
+          final fallback = CpuMarketStrategyEngine.build(buyer: buyer, needs: [need],
+            careerId: careerId, season: season, round: round, currentDate: currentDate);
+          if (fallback == null) continue;
+          final alternatives = shortlistFor(fallback);
+          if (alternatives.isEmpty) continue;
+          strategy = fallback;
+          targets = alternatives;
+          break;
+        }
+      }
       if (targets.isEmpty) continue;
 
       plans.add(
@@ -195,6 +211,10 @@ abstract final class CpuManagerEngine {
       for (final target in plan.targets) {
         if (movedPlayerIds.contains(target.player.id)) continue;
         final buyer = workingClubs[buyerIndex];
+        final need = CpuSquadNeedsEngine.assess(buyer)
+            .where((n) => n.position == plan.need.position).firstOrNull;
+        if (need == null) break;
+        if (!CpuRecruitmentEngine.isUsefulUpgrade(target.player, need)) continue;
 
         if (target.seller == null) {
           final currentPlayer = workingFree
@@ -203,7 +223,7 @@ abstract final class CpuManagerEngine {
           if (currentPlayer == null ||
               !CpuFinancialEngine.canAfford(
                 buyer: spendingView(buyer),
-                need: plan.need,
+                need: need,
                 player: currentPlayer,
                 fee: 0,
                 salary: target.salary,
@@ -261,7 +281,7 @@ abstract final class CpuManagerEngine {
         );
         if (!CpuFinancialEngine.canAfford(
           buyer: spendingView(buyer),
-          need: plan.need,
+          need: need,
           player: currentPlayer,
           fee: currentFee,
           salary: target.salary,
@@ -319,7 +339,20 @@ abstract final class CpuManagerEngine {
       final committed = reservedCash[club.id] ?? 0;
       final squad = [...club.squad];
       var payroll = club.payroll;
-      for (var index = 0; index < squad.length; index++) {
+      final renewalOrder = List<int>.generate(squad.length, (index) => index)
+        ..sort((a, b) {
+          int priority(Player p) {
+            final depth = squad.where((other) => other.primaryPosition == p.primaryPosition).length;
+            final scarce = depth <= CpuSquadNeedsEngine.minimumDepthFor(p.primaryPosition);
+            return p.overall * 4 + (scarce ? 100 : 0) +
+                (p.age <= 24 ? (p.potential - p.overall).clamp(0, 20).toInt() * 3 : 0);
+          }
+          final order = priority(squad[b]).compareTo(priority(squad[a]));
+          if (order != 0) return order;
+          final cost = squad[a].salary.compareTo(squad[b].salary);
+          return cost != 0 ? cost : squad[a].id.compareTo(squad[b].id);
+        });
+      for (final index in renewalOrder) {
         final player = squad[index];
         if (protectedPlayerIds.contains(player.id) || player.loan != null ||
             !ContractLifecycleEngine.expiresThisSeason(player, season) ||

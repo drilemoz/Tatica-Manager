@@ -8,8 +8,8 @@
 - **Produto:** Tática Manager
 - **Repositório oficial:** https://github.com/adriedsonlemoz/Tatica-Manager
 - **Stack:** Flutter + Dart, Riverpod, SQLite (`sqflite`) e Flame para a representação 2D da partida
-- **Release deste handoff:** `0.1.1.168`
-- **Android versionCode:** `169`
+- **Release deste handoff:** `0.1.1.170`
+- **Android versionCode:** `171`
 - **Orientação:** somente retrato
 - **Objetivo:** jogo de gestão de futebol com carreira de várias temporadas; a base atual possui liga nacional de 20 clubes, mas os sistemas devem permanecer preparados para múltiplas ligas, além de mercado, contratos, finanças, táticas, escalação e partida 2D.
 
@@ -17,7 +17,19 @@
 
 
 
-## Estado funcional da release 0.1.1.168
+## Estado funcional da release 0.1.1.170
+
+Correção dos nove lints do workflow 111; valor de mercado revisto a cada cinco participações conforme notas recentes (−2,5% a +3,5%) e na virada conforme evolução técnica, idade e potencial. Contador de jogos aptos sem atuar persistido no JSON, padrão zero em saves antigos, reinício ao atuar, mudar de clube ou iniciar temporada. Após cinco jogos sinaliza busca por espaço no perfil; peso adicional nas vendas CPU, sem remover proteções esportivas. Interesse de transferência permanente considera diferença de reputação, moral, listagem e oportunidades; salário mínimo pode subir em destinos menos desejados. CPU usa o mesmo piso ao buscar alvos de outros clubes e ao gerar propostas ao usuário. Não modifica dinheiro, salários vigentes, cláusulas assinadas nem o schema SQLite. Quatro testes Dart adicionados, ainda não executados. Empréstimos CPU-CPU com cláusulas, comportamento em pré-contratos, empresários, olheiros e interface ampla continuam pendentes. Gemini adiado.
+
+Próxima: empréstimos CPU-CPU com cláusulas e empresários/olheiros; validar CI e múltiplas temporadas.
+
+## Histórico da release 0.1.1.169
+
+Pré-contratos autônomos da CPU de julho a dezembro, inclusive em dias sem partida e na entressafra. O mesmo motor valida salários, luvas, vaga e caixa; somente despesas do clube do usuário entram no seu livro-caixa. Notícias registram acordos, inclusive perda futura de jogador do usuário. Planejamento projeta vencimentos, retornos, obrigações de compra e pré-contratos; não presume renovação ou exercício de opção. A CPU protege três salários mensais dos reforços já acordados nas decisões de compra, renovação e geração/revalidação de propostas; isso é margem de decisão, não débito antecipado. Carência numérica exige posição primária, prioridades sem candidatos viáveis permitem outras posições e o mercado reavalia utilidade antes da execução. Renovações priorizam carência, qualidade e potencial; venda de emprestado é bloqueada e veterano caro com reposição equivalente recebe maior prioridade de venda. Sem novo esquema de save. Limites provisórios: até dois pré-contratos CPU por revisão, dois por clube por temporada, uma assinatura por clube por revisão, revisão nos dias 1, 8, 15, 22 e 29. Cinco testes de regressão adicionados; Flutter/Dart, compilação e balanceamento multitemporada pendentes. Empréstimos CPU-CPU com cláusulas, comportamento e valorização aprofundados, empresários e interface ainda pendentes. Gemini adiado.
+
+Próxima etapa: comportamento e valor de mercado, interesse em mudar de clube, revisão das cláusulas e empréstimos CPU-CPU. Validar CI e múltiplas temporadas.
+
+## Histórico da release 0.1.1.168
 
 Pré-contrato disponível ao usuário a partir de 1º de julho para atletas de outro clube com vínculo até dezembro, inclusive fora da janela. Salário e duração validados pelo motor contratual, luvas de dois salários pagas na assinatura (sem taxa ao clube), exigência de caixa livre para três folhas projetadas. Acordo persistido com histórico; ativa após expiração na virada do ano, sem segunda cobrança. Bloqueia transferências, empréstimos e renovações conflitantes; saves antigos sem acordos permanecem compatíveis. Vagas comprometidas incluem jogadores do elenco, cedidos com retorno possível e pré-contratos; obrigação válida não reserva retorno. Limite aplicado às compras, empréstimos, base e reposição CPU; reposição emergencial abaixo do mínimo jogável e acordos legados são honrados. CPU gera propostas ao usuário com opção de compra para atletas úteis de até 28 anos, e obrigação quando necessidade urgente, abordagem ambiciosa e capacidade financeira permitem; preço inicial igual ao valor de mercado. Revalidação da obrigação na aceitação e assinatura. Não gera ainda pré-contratos autônomos pela CPU nem empréstimos CPU-CPU com cláusulas. Em saves inconsistentes, acordo não ativável é cancelado sem estorno automático; não há remoção de vínculo vigente nem criação de dinheiro. Projeção salarial futura exibida no mercado, sem antecipar cobrança mensal no financeiro. Cinco testes Dart novos, não executados sem Flutter/Dart.
 
@@ -1277,12 +1289,12 @@ Arquivos relevantes:
 Para esta release:
 
 ```text
-release/versionName: 0.1.1.168
-versionCode:         169
-pubspec:             0.1.1+169
+release/versionName: 0.1.1.170
+versionCode:         171
+pubspec:             0.1.1+171
 ```
 
-A próxima alteração/entrega normalmente deve virar `0.1.1.169` e usar um `versionCode` maior que 169.
+A próxima alteração/entrega normalmente deve virar `0.1.1.171` e usar um `versionCode` maior que 171.
 
 Nunca altere somente o nome do ZIP para simular uma versão nova.
 

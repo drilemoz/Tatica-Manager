@@ -181,7 +181,9 @@ class CareerState {
       for (final player in club.squad) {
         final loan = player.loan;
         if (loan == null || !ids.contains(loan.parentClubId) ||
-            loan.parentClubId == club.id) continue;
+            loan.parentClubId == club.id) {
+          continue;
+        }
         shares.update(loan.parentClubId, (value) => value + loan.parentSalary(player.salary),
             ifAbsent: () => loan.parentSalary(player.salary));
       }

@@ -10,6 +10,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/competition_catalog.dart';
 import '../../domain/player/player.dart';
 import '../../game/contract/contract_engine.dart';
+import '../../game/player/player_market_behavior_engine.dart';
 import '../shared/player_discipline_indicator.dart';
 import 'player_market_dialogs.dart';
 
@@ -352,6 +353,12 @@ class PlayerProfileScreen extends ConsumerWidget {
                   'Contrato até ${player.contract.endSeason} • expectativa atual: ${formatMoney(expected)}/mês',
                   style: TextStyle(color: AppColors.muted),
                 ),
+                if (!isAcademy && PlayerMarketBehaviorEngine.wantsMoreMinutes(player))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Busca mais espaço • ${player.matchesWithoutOpportunity} jogos apto sem atuar',
+                      style: TextStyle(color: AppColors.muted)),
+                  ),
                 if (player.loan != null) ...[
                   const SizedBox(height: 6),
                   Text('Folha do receptor: ${formatMoney(player.loan!.borrowerSalary(player.salary))}/mês • origem: ${formatMoney(player.loan!.parentSalary(player.salary))}/mês'),

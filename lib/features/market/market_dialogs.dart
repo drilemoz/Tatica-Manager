@@ -437,8 +437,11 @@ Future<void> _showLoanProposalDialog(
               purchaseKind: purchaseKind, purchaseFee: buyAmount,
             );
             if (!dialogContext.mounted) return;
-            if (result.accepted) Navigator.of(dialogContext).pop();
-            else setState(() => sending = false);
+            if (result.accepted) {
+              Navigator.of(dialogContext).pop();
+            } else {
+              setState(() => sending = false);
+            }
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
           }, child: const Text('Enviar')),
         ],

@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../domain/club/club.dart';
 import '../../domain/player/player.dart';
 import '../contract/contract_engine.dart';
+import '../player/player_market_behavior_engine.dart';
 import 'cpu_financial_engine.dart';
 import 'cpu_selling_engine.dart';
 import 'cpu_squad_needs_engine.dart';
@@ -189,7 +190,7 @@ abstract final class CpuRecruitmentEngine {
           player: player,
           season: season,
         );
-        final salary = salaryOffer(player, buyer);
+        final salary = salaryOffer(player, buyer, seller: seller);
         if (!CpuFinancialEngine.canAfford(
           buyer: buyer,
           need: need,
@@ -224,7 +225,10 @@ abstract final class CpuRecruitmentEngine {
 
   static bool isUsefulUpgrade(Player player, CpuSquadNeed need) {
     final shortage = need.currentDepth < need.minimumDepth;
-    if (shortage) return player.overall >= need.targetOverall - 8;
+    // Profundidade é contada por posição primária; um atleta apenas compatível
+    // não resolve a carência numérica e provocava novas compras para a mesma vaga.
+    if (shortage) return player.primaryPosition == need.position &&
+        player.overall >= need.targetOverall - 8;
     if (player.overall >= max(need.targetOverall - 4, need.bestOverall + 2)) {
       return true;
     }
@@ -303,12 +307,12 @@ abstract final class CpuRecruitmentEngine {
     return hash;
   }
 
-  static int salaryOffer(Player player, Club buyer) {
+  static int salaryOffer(Player player, Club buyer, {Club? seller}) {
     final expected = ContractEngine.expectedSalary(player);
     final reputationPremium = max(0, buyer.reputation - 75) * .002;
     return max(
-      player.salary,
-      (expected * (1.02 + reputationPremium)).round(),
+      PlayerMarketBehaviorEngine.minimumSalary(player, buyer, seller),
+      max(player.salary, (expected * (1.02 + reputationPremium)).round()),
     );
   }
 

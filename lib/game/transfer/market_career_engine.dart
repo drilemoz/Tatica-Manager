@@ -109,7 +109,8 @@ abstract final class MarketCareerEngine {
       return 'Caixa ou orçamento livre insuficiente para a proposta e as obrigações pendentes.';
     }
     if (buyer.id != state.userClubId && negotiation.kind == TransferNegotiationKind.permanentTransfer) {
-      final spendable = buyer.copyWith(money: cash - negotiation.signingBonus, transferBudget: budget);
+      final spendable = buyer.copyWith(money: cash - negotiation.signingBonus -
+          3 * state.pendingPreContractPayroll(buyer.id), transferBudget: budget);
       final needs = CpuSquadNeedsEngine.assess(buyer).where((item) =>
           item.matches(player) && CpuRecruitmentEngine.isUsefulUpgrade(player, item));
       final base = TransferEngine.saleOfferFee(player: player, buyer: buyer);
@@ -267,7 +268,9 @@ abstract final class MarketCareerEngine {
   static bool canLoanPlayer(CareerState state, Player player, Club? seller) {
     if (seller == null || player.loan != null || state.preContractPlayerIds.contains(player.id) ||
         player.contract.endSeason < state.season ||
-        seller.squad.length <= TransferEngine.minimumSquadSize) return false;
+        seller.squad.length <= TransferEngine.minimumSquadSize) {
+      return false;
+    }
     if (player.availableForLoan) return true;
     if (seller.id == state.userClubId) return false;
     return CpuSellingEngine.assess(club: seller, player: player,
@@ -310,11 +313,13 @@ abstract final class MarketCareerEngine {
     final commitment = negotiation.fee + negotiation.mandatoryPurchaseFee;
     final salaryBuffer = negotiation.mandatoryPurchaseFee > 0
         ? max(share, negotiation.salary) : share;
-    if (cash < commitment + salaryBuffer || budget < commitment) {
+    final futureReserve = buyer.id != state.userClubId
+        ? 3 * state.pendingPreContractPayroll(buyer.id) : 0;
+    if (cash - futureReserve < commitment + salaryBuffer || budget < commitment) {
       return 'Caixa ou verba insuficiente para taxa, salário e obrigação de compra.';
     }
     if (buyer.id != state.userClubId && negotiation.mandatoryPurchaseFee > 0) {
-      final spendable = buyer.copyWith(money: cash, transferBudget: budget);
+      final spendable = buyer.copyWith(money: cash - futureReserve, transferBudget: budget);
       final viable = CpuSquadNeedsEngine.assess(buyer).any((need) =>
         need.matches(player) && CpuRecruitmentEngine.isUsefulUpgrade(player, need) &&
         CpuFinancialEngine.canAfford(buyer: spendable, need: need, player: player,
@@ -1263,13 +1268,17 @@ abstract final class MarketCareerEngine {
     }
     final converted = _purchasedLoanPlayer(player, state.currentDate);
     final clubs = state.clubs.map((club) {
-      if (club.id == borrower.id) return club.copyWith(
-        money: club.money - fee, transferBudget: club.transferBudget - fee,
-        squad: club.squad.map((item) => item.id == playerId ? converted : item).toList(),
-      );
-      if (club.id == parent.id) return club.copyWith(
-        money: club.money + fee, transferBudget: club.transferBudget + fee,
-      );
+      if (club.id == borrower.id) {
+        return club.copyWith(
+          money: club.money - fee, transferBudget: club.transferBudget - fee,
+          squad: club.squad.map((item) => item.id == playerId ? converted : item).toList(),
+        );
+      }
+      if (club.id == parent.id) {
+        return club.copyWith(
+          money: club.money + fee, transferBudget: club.transferBudget + fee,
+        );
+      }
       return club;
     }).toList();
     return state.copyWith(clubs: clubs, transferInstallments: [

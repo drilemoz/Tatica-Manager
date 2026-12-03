@@ -12,9 +12,9 @@ STACK
 Flutter + Dart, Riverpod, SQLite (sqflite) e Flame apenas para a representação visual 2D da partida.
 
 VERSÃO ATUAL DESTE HANDOFF
-Release visível: 0.1.1.168
-Android versionCode: 169
-pubspec: 0.1.1+169
+Release visível: 0.1.1.170
+Android versionCode: 171
+pubspec: 0.1.1+171
 
 Cláusulas de empréstimo: opção facultativa exercida pelo usuário no perfil antes do vencimento, sem reserva de compra até o exercício; obrigação de compra reserva caixa e verba desde a proposta e cria parcela persistente no ato da assinatura. Na maturidade o vínculo se torna definitivo, com dívida pendente se faltar caixa. A CPU avalia opção recebida na maturidade, mas ainda não gera propostas com cláusulas. Preço mínimo para cedente CPU: valor de mercado; salário definitivo fixado na proposta, contrato até o fim do segundo ano após a compra. Cláusulas acordadas podem ser executadas fora das janelas normais. Taxa, folha compartilhada e saves legados preservados, sem migração de schema. Cinco testes Dart adicionados, não executados neste ambiente sem SDK. Pré-contratos, reserva de vagas para retorno, geração de cláusulas pela CPU e balanceamento multitemporada pendentes. Gemini permanece adiado.
 
@@ -87,7 +87,7 @@ VERSIONAMENTO — OBRIGATÓRIO EM TODA ENTREGA
 A fonte canônica da versão visível é VERSION.
 O padrão visível é A.B.C.D, por exemplo 0.1.1.110.
 O pubspec usa A.B.C+build; esse build é também o versionCode Android.
-Antes de qualquer nova entrega, incremente a versão. Partindo deste handoff, a próxima normalmente será 0.1.1.169 com versionCode > 169.
+Antes de qualquer nova entrega, incremente a versão. Partindo deste handoff, a próxima normalmente será 0.1.1.171 com versionCode > 171.
 
 Atualize VERSION e o build do pubspec.yaml, depois execute:
 python3 tool/versioning.py sync
@@ -201,8 +201,14 @@ Patrocínios: cotas inteiras por rodada, sem duplicação de categorias ativas; 
 Parcelas de transferência são deduplicadas por ID, priorizando registros já pagos. Vencimentos válidos são processados por data e ID; parcelas sem caixa permanecem pendentes (outras parcelas disponíveis podem ser pagas). Valores não positivos, IDs vazios e pagamentos ao próprio clube não movimentam caixa. Reservas, previsão e entressafra usam a mesma deduplicação. Transferências para o próprio clube são rejeitadas. Sem ajuste retroativo de saldos; registros conflitantes com o mesmo ID mantêm o primeiro, salvo se houver registro pago. Testes Flutter pendentes.
 
 
-## Continuidade imediata — 0.1.1.168
+## Continuidade imediata — 0.1.1.170
 
-Pré-contrato disponível ao usuário a partir de 1º de julho para atletas de outro clube com vínculo até dezembro, inclusive fora da janela. Salário e duração validados pelo motor contratual, luvas de dois salários pagas na assinatura (sem taxa ao clube), exigência de caixa livre para três folhas projetadas. Acordo persistido com histórico; ativa após expiração na virada do ano, sem segunda cobrança. Bloqueia transferências, empréstimos e renovações conflitantes; saves antigos sem acordos permanecem compatíveis. Vagas comprometidas incluem jogadores do elenco, cedidos com retorno possível e pré-contratos; obrigação válida não reserva retorno. Limite aplicado às compras, empréstimos, base e reposição CPU; reposição emergencial abaixo do mínimo jogável e acordos legados são honrados. CPU gera propostas ao usuário com opção de compra para atletas úteis de até 28 anos, e obrigação quando necessidade urgente, abordagem ambiciosa e capacidade financeira permitem; preço inicial igual ao valor de mercado. Revalidação da obrigação na aceitação e assinatura. Não gera ainda pré-contratos autônomos pela CPU nem empréstimos CPU-CPU com cláusulas. Em saves inconsistentes, acordo não ativável é cancelado sem estorno automático; não há remoção de vínculo vigente nem criação de dinheiro. Projeção salarial futura exibida no mercado, sem antecipar cobrança mensal no financeiro. Cinco testes Dart novos, não executados sem Flutter/Dart.
+Correção dos nove lints do workflow 111; valor de mercado revisto a cada cinco participações conforme notas recentes (−2,5% a +3,5%) e na virada conforme evolução técnica, idade e potencial. Contador de jogos aptos sem atuar persistido no JSON, padrão zero em saves antigos, reinício ao atuar, mudar de clube ou iniciar temporada. Após cinco jogos sinaliza busca por espaço no perfil; peso adicional nas vendas CPU, sem remover proteções esportivas. Interesse de transferência permanente considera diferença de reputação, moral, listagem e oportunidades; salário mínimo pode subir em destinos menos desejados. CPU usa o mesmo piso ao buscar alvos de outros clubes e ao gerar propostas ao usuário. Não modifica dinheiro, salários vigentes, cláusulas assinadas nem o schema SQLite. Quatro testes Dart adicionados, ainda não executados. Empréstimos CPU-CPU com cláusulas, comportamento em pré-contratos, empresários, olheiros e interface ampla continuam pendentes. Gemini adiado.
 
-Próxima: inteligência da CPU e planejamento financeiro/esportivo. Validar todas as regressões no workflow.
+Próxima: empréstimos CPU-CPU com cláusulas, empresários e olheiros. Validar CI e múltiplas temporadas.
+
+## Histórico — 0.1.1.169
+
+Pré-contratos autônomos da CPU de julho a dezembro, inclusive em dias sem partida e na entressafra. O mesmo motor valida salários, luvas, vaga e caixa; somente despesas do clube do usuário entram no seu livro-caixa. Notícias registram acordos, inclusive perda futura de jogador do usuário. Planejamento projeta vencimentos, retornos, obrigações de compra e pré-contratos; não presume renovação ou exercício de opção. A CPU protege três salários mensais dos reforços já acordados nas decisões de compra, renovação e geração/revalidação de propostas; isso é margem de decisão, não débito antecipado. Carência numérica exige posição primária, prioridades sem candidatos viáveis permitem outras posições e o mercado reavalia utilidade antes da execução. Renovações priorizam carência, qualidade e potencial; venda de emprestado é bloqueada e veterano caro com reposição equivalente recebe maior prioridade de venda. Sem novo esquema de save. Limites provisórios: até dois pré-contratos CPU por revisão, dois por clube por temporada, uma assinatura por clube por revisão, revisão nos dias 1, 8, 15, 22 e 29. Cinco testes de regressão adicionados; Flutter/Dart, compilação e balanceamento multitemporada pendentes. Empréstimos CPU-CPU com cláusulas, comportamento e valorização aprofundados, empresários e interface ainda pendentes. Gemini adiado.
+
+Próxima: comportamento e valorização dos jogadores, interesse em mudar de clube, cláusulas e empréstimos CPU-CPU. Validar regressões e múltiplas temporadas no workflow.

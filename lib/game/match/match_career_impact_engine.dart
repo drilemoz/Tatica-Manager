@@ -4,6 +4,7 @@ import '../../domain/club/club.dart';
 import '../../domain/match/match_models.dart';
 import '../../domain/player/player.dart';
 import '../morale/morale_engine.dart';
+import '../player/player_market_behavior_engine.dart';
 
 class MatchCareerImpact {
   const MatchCareerImpact({
@@ -109,7 +110,12 @@ abstract final class MatchCareerImpactEngine {
                       event.secondaryPlayerId == player.id,
                 );
         if (!participated) {
+          final beforeDiscipline = competitionPlayerDiscipline[player.id] ??
+              (mirrorCompetitionDisciplineToPlayer ? player.discipline : const PlayerDiscipline());
           return player.copyWith(
+            matchesWithoutOpportunity: PlayerMarketBehaviorEngine.missedOpportunity(
+              player, eligible: previousInjury == null && !beforeDiscipline.isSuspended && player.condition >= 35,
+            ),
             injury: servedInjury,
             clearInjury: previousInjury != null && servedInjury == null,
             discipline: mirrorCompetitionDisciplineToPlayer
@@ -207,6 +213,8 @@ abstract final class MatchCareerImpactEngine {
         return player.copyWith(
           stats: stats,
           recentRatings: recentRatings,
+          matchesWithoutOpportunity: 0,
+          marketValue: PlayerMarketBehaviorEngine.afterAppearance(player, stats, recentRatings),
           injury: injury,
           clearInjury: previousInjury != null && injury == null,
           discipline: mirrorCompetitionDisciplineToPlayer

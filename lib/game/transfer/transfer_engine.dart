@@ -4,6 +4,7 @@ import '../../domain/club/club.dart';
 import '../../domain/contract/contract.dart';
 import '../../domain/player/player.dart';
 import '../../domain/transfer/transfer.dart';
+import '../player/player_market_behavior_engine.dart';
 
 class TransferExecution {
   const TransferExecution({
@@ -131,11 +132,8 @@ abstract final class TransferEngine {
       }
     }
 
-    final expectedSalary = max(
-      player.salary,
-      (player.salary * (1 + max(0, buyer.reputation - 70) * .002)).round(),
-    );
-    if (salary < (expectedSalary * .90).round()) {
+    final minimumSalary = PlayerMarketBehaviorEngine.minimumSalary(player, buyer, seller);
+    if (salary < minimumSalary) {
       return const TransferDecision(
         false,
         'O jogador rejeitou o salário oferecido.',

@@ -9,11 +9,17 @@ import 'contract_engine.dart';
 abstract final class PreContractEngine {
   /// Calendário do jogo: vínculos terminam em 31/12; pré-contrato a partir
   /// de 1/7, inclusive fora das janelas. Não há transferência imediata.
-  static bool eligible(CareerState state, String playerId) {
-    if (state.managerUnemployed || state.currentDate.year != state.season ||
+  static bool eligible(CareerState state, String playerId) =>
+      state.managerEmployed && eligibleForClub(state, playerId, state.userClubId);
+
+  static bool eligibleForClub(CareerState state, String playerId, String buyerId) {
+    if (!state.clubs.any((club) => club.id == buyerId) ||
+        state.currentDate.year != state.season ||
         state.currentDate.month < 7 || state.preContractPlayerIds.contains(playerId) ||
-        state.transferNegotiations.any((n) => n.playerId == playerId && n.status.isOpen)) return false;
-    return state.clubs.any((club) => club.id != state.userClubId &&
+        state.transferNegotiations.any((n) => n.playerId == playerId && n.status.isOpen)) {
+      return false;
+    }
+    return state.clubs.any((club) => club.id != buyerId &&
       club.squad.any((p) => p.id == playerId && p.loan == null &&
         p.contract.endSeason == state.season));
   }
@@ -22,12 +28,23 @@ abstract final class PreContractEngine {
     required int salary, required int years,
   }) {
     if (!eligible(state, playerId)) throw StateError('Atleta indisponível para pré-contrato.');
-    if (salary <= 0 || salary > 100000000) throw StateError('Salário inválido.');
-    final buyer = state.userClub;
+    return signForClub(state, playerId, buyerId: state.userClubId, salary: salary, years: years);
+  }
+
+  /// Mesma execução para usuário e CPU, sem lançar despesas de terceiros no livro do usuário.
+  static CareerState signForClub(CareerState state, String playerId, {
+    required String buyerId, required int salary, required int years,
+  }) {
+    if (!eligibleForClub(state, playerId, buyerId)) throw StateError('Atleta indisponível para pré-contrato.');
+    if (salary <= 0 || salary > 100000000) {
+      throw StateError('Salário inválido.');
+    }
+    final buyer = state.clubs.firstWhere((club) => club.id == buyerId);
     if (!MarketCareerEngine.hasSquadSpace(state, buyer)) {
       throw StateError('Não há vaga livre no elenco considerando os retornos e pré-contratos.');
     }
-    final seller = state.clubs.firstWhere((club) => club.squad.any((p) => p.id == playerId));
+    final seller = state.clubs.firstWhere((club) => club.id != buyer.id &&
+        club.squad.any((p) => p.id == playerId && p.loan == null && p.contract.endSeason == state.season));
     final player = seller.squad.firstWhere((p) => p.id == playerId);
     final available = MarketCareerEngine.availableCash(state, buyer.id);
     final result = ContractEngine.negotiate(player: player,
@@ -47,7 +64,7 @@ abstract final class PreContractEngine {
       clubs: state.clubs.map((club) => club.id == buyer.id ?
         club.copyWith(money: club.money - bonus) : club).toList(),
       preContracts: [...state.preContracts, agreement],
-      finances: [...state.finances, FinanceTransaction(id: agreement.id,
+      finances: [...state.finances, if (buyer.id == state.userClubId) FinanceTransaction(id: agreement.id,
         season: state.season, round: state.currentRound, createdAt: state.currentDate,
         kind: FinanceKind.signingBonus, description: 'Luvas de pré-contrato — ${player.displayName}',
         amount: -bonus)],

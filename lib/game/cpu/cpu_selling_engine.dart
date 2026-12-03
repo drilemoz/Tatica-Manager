@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../domain/club/club.dart';
 import '../../domain/player/player.dart';
 import '../transfer/transfer_engine.dart';
+import '../player/player_market_behavior_engine.dart';
 import 'cpu_financial_engine.dart';
 import 'cpu_squad_needs_engine.dart';
 
@@ -48,7 +49,7 @@ abstract final class CpuSellingEngine {
         replacements.isEmpty ? 0 : replacements.first.overall;
     final remainingDepth = replacements.length;
 
-    if (club.squad.length <= TransferEngine.minimumSquadSize ||
+    if (player.loan != null || club.squad.length <= TransferEngine.minimumSquadSize ||
         remainingDepth < minimumDepth) {
       return CpuSaleAssessment(
         sellable: false,
@@ -98,6 +99,9 @@ abstract final class CpuSellingEngine {
 
     var score = 0;
     if (player.listed) score += 80;
+    if (PlayerMarketBehaviorEngine.wantsMoreMinutes(player)) {
+      score += min(24, player.matchesWithoutOpportunity * 2);
+    }
     score += excessDepth * 24;
     score += qualityGap * 3;
     score += replacementAdvantage * 6;
@@ -113,6 +117,10 @@ abstract final class CpuSellingEngine {
       score += 8;
     }
     if (player.age <= 23 && player.potential >= player.overall + 6) score -= 28;
+    // Rejuvenescimento somente quando existe reposição de nível equivalente.
+    if (player.age >= 30 && remainingDepth >= minimumDepth &&
+        replacementOverall >= player.overall && averageSalary > 0 &&
+        player.salary > averageSalary) score += 16;
     if (financialPressure) {
       score += 28;
       score += min(20, player.marketValue ~/ 4_000_000);

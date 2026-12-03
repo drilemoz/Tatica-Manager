@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../domain/player/player.dart';
+import 'player_market_behavior_engine.dart';
 
 abstract final class PlayerDevelopmentEngine {
   static Player advanceSeason(Player player, int newSeason, Random random, String clubName) {
@@ -39,7 +40,6 @@ abstract final class PlayerDevelopmentEngine {
     }
 
     final nextOverall = (player.overall + change).clamp(40, 99).toInt();
-    final valueMultiplier = change > 0 ? (change >= 2 ? 1.15 : 1.08) : change < 0 ? .90 : 1.0;
     final history = [
       ...player.history,
       PlayerHistoryEntry(season: newSeason - 1, clubName: clubName, overall: player.overall),
@@ -48,7 +48,9 @@ abstract final class PlayerDevelopmentEngine {
     return player.copyWith(
       age: age,
       overall: nextOverall,
-      marketValue: max(50000, (player.marketValue * valueMultiplier).round()),
+      marketValue: PlayerMarketBehaviorEngine.nextSeasonValue(player, nextOverall, age),
+      matchesWithoutOpportunity: 0,
+      recentRatings: const [],
       morale: (player.morale + (change > 0 ? 4 : change < 0 ? -3 : 0)).clamp(20, 100).toInt(),
       condition: 100,
       fatigue: 0,

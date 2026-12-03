@@ -581,7 +581,8 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
           club.id: career.pendingPreContractSlots(club.id)},
         reservedCash: {
           for (final club in clubs)
-            club.id: MarketCareerEngine.reservedCash(career, club.id),
+            club.id: MarketCareerEngine.reservedCash(career, club.id) +
+                3 * career.pendingPreContractPayroll(club.id),
         },
         reservedBudget: {
           for (final club in clubs)
