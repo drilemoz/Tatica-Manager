@@ -6,6 +6,7 @@ import '../../domain/season/career_event.dart';
 import '../../domain/season/career_state.dart';
 import '../lineup/lineup_engine.dart';
 import '../player/player_factory.dart';
+import '../transfer/market_career_engine.dart';
 
 class YouthPromotionResult {
   const YouthPromotionResult({
@@ -85,10 +86,10 @@ abstract final class YouthAcademyEngine {
         message: 'Jogador não encontrado na categoria de base.',
       );
     }
-    if (state.userClub.squad.length >= 30) {
+    if (!MarketCareerEngine.hasSquadSpace(state, state.userClub)) {
       return YouthPromotionResult(
         state: state,
-        message: 'O elenco profissional já atingiu o limite de 30 jogadores.',
+        message: 'Não há vaga livre após os compromissos futuros do elenco.',
       );
     }
     final promoted = player.copyWith(

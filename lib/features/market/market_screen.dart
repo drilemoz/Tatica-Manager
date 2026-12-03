@@ -14,6 +14,9 @@ import '../../domain/season/career_state.dart';
 import '../../domain/transfer/market_career.dart';
 import '../../domain/transfer/transfer.dart';
 import '../../game/transfer/market_career_engine.dart';
+import '../../game/contract/pre_contract_engine.dart';
+import '../../game/contract/contract_engine.dart';
+import '../../game/transfer/transfer_engine.dart';
 import '../../game/transfer/transfer_window_engine.dart';
 import '../player/player_profile_screen.dart';
 
@@ -164,6 +167,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                   ),
                   const SizedBox(height: 8),
                   _WindowStatus(open: windowOpen, date: career.currentDate),
+                  Text('Vagas comprometidas: ${TransferEngine.occupiedSlots(career.userClub, career.clubs, preContracts: career.pendingPreContractSlots(career.userClubId))}/${TransferEngine.maximumSquadSize}',
+                    style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  if (career.pendingPreContractPayroll(career.userClubId) > 0)
+                    Text('Salários futuros (pré-contratos): ${formatMoney(career.pendingPreContractPayroll(career.userClubId))}/mês',
+                      style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                   if (_searchExpanded && _activeTab == MarketSection.market.index)
                     _MarketSearchControls(
                       query: query,

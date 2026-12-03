@@ -7,36 +7,45 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.164';
+  static const String version = '0.1.1.168';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
     ReleaseNote(
-      version: '0.1.1.164',
-      title: 'Validação integrada da economia',
+      version: '0.1.1.168',
+      title: 'Pré-contratos e vagas futuras',
       changes: [
-        'Parcelas da virada do ano usam o exercício correto.',
-        'Conciliação de orçamentos após partidas e viradas de temporada.',
-        'Teste integrado de duas temporadas e fechamento do último jogo CPU.',
+        'Assinatura antecipada com luvas e ativação após o vencimento.',
+        'Vagas reservadas para retornos e compromissos de elenco.',
+        'Propostas de empréstimo da CPU com opção ou obrigação de compra.',
       ],
     ),
     ReleaseNote(
-      version: '0.1.1.163',
-      title: 'Auditoria das parcelas',
+      version: '0.1.1.167',
+      title: 'Opção e obrigação de compra',
       changes: [
-        'Evita liquidação duplicada de parcelas de transferências.',
-        'Prioriza vencimentos antigos e ignora cobranças inválidas.',
-        'Alinha reservas e previsão de caixa com as dívidas únicas.',
+        'Cláusula facultativa com exercício pelo perfil do atleta.',
+        'Obrigação de compra com reserva financeira e parcela persistente.',
+        'Conversão do vínculo e manutenção de dívidas vencidas.',
       ],
     ),
     ReleaseNote(
-      version: '0.1.1.162',
-      title: 'Patrocínios e previsão de caixa',
+      version: '0.1.1.166',
+      title: 'Empréstimos e folha compartilhada',
       changes: [
-        'Cotas anuais de patrocínio sem perdas de arredondamento e sem duplicação por categoria.',
-        'Projeção de 30 dias considera custos atuais e parcelas pendentes.',
-        'Receitas extraordinárias ficam fora da média recorrente.',
+        'Divisão do salário contratual entre cedente e receptor.',
+        'Taxa única com reserva de caixa e verba, e registro contábil.',
+        'Propostas de empréstimo do usuário com prazo e participação salarial.',
+      ],
+    ),
+    ReleaseNote(
+      version: '0.1.1.165',
+      title: 'Reforma estrutural do mercado',
+      changes: [
+        'Validade, vínculo e identificadores únicos nas negociações.',
+        'Revalidação financeira e esportiva das compras da CPU.',
+        'Proteção de alvos em negociação e conclusão segura de empréstimos.',
       ],
     ),
   ];

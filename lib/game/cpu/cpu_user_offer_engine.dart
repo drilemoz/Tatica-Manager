@@ -25,6 +25,9 @@ class CpuIncomingOffer {
     required this.score,
     this.kind = TransferNegotiationKind.permanentTransfer,
     this.loanEndDate,
+    this.borrowerSalaryPercent = 100,
+    this.purchaseKind = LoanPurchaseKind.none,
+    this.purchaseFee = 0,
   });
 
   final Player player;
@@ -37,6 +40,9 @@ class CpuIncomingOffer {
   final int score;
   final TransferNegotiationKind kind;
   final DateTime? loanEndDate;
+  final int borrowerSalaryPercent;
+  final LoanPurchaseKind purchaseKind;
+  final int purchaseFee;
 }
 
 class CpuGeneratedNegotiation {
@@ -123,6 +129,8 @@ abstract final class CpuUserOfferEngine {
       years: offer.years,
       kind: offer.kind,
       loanEndDate: offer.loanEndDate,
+      borrowerSalaryPercent: offer.borrowerSalaryPercent,
+      purchaseKind: offer.purchaseKind, purchaseFee: offer.purchaseFee,
     );
     return CpuGeneratedNegotiation(
       negotiation: negotiation,
@@ -147,6 +155,9 @@ abstract final class CpuUserOfferEngine {
     final userClub = state.userClub;
     if (userClub.squad.length <= TransferEngine.minimumSquadSize) return null;
 
+    if (!TransferWindowEngine.isOpen(state.currentDate)) return null;
+    final activePlayerIds = {...state.preContractPlayerIds, ...state.transferNegotiations
+        .where((item) => item.status.isOpen).map((item) => item.playerId)};
     final recentPlayerIds = state.news.where((event) {
       if (event.type != CareerEventType.transferOffer || event.playerId == null) {
         return false;
@@ -164,7 +175,7 @@ abstract final class CpuUserOfferEngine {
         reservedBudget: MarketCareerEngine.reservedTransferBudget(state, actualBuyer.id),
       );
       if (buyer.id == state.userClubId ||
-          buyer.squad.length >= TransferEngine.maximumSquadSize) {
+          !MarketCareerEngine.hasSquadSpace(state, actualBuyer)) {
         continue;
       }
 
@@ -180,7 +191,7 @@ abstract final class CpuUserOfferEngine {
 
       final need = strategy.need;
       for (final player in userClub.squad) {
-        if (recentPlayerIds.contains(player.id) ||
+        if (activePlayerIds.contains(player.id) || recentPlayerIds.contains(player.id) ||
             player.loan != null ||
             !need.matches(player) ||
             !CpuRecruitmentEngine.isUsefulUpgrade(player, need)) {
@@ -188,6 +199,10 @@ abstract final class CpuUserOfferEngine {
         }
 
         final isLoan = player.availableForLoan;
+        if (isLoan && !MarketCareerEngine.canLoanPlayer(state, player, userClub)) continue;
+        final loanEnd = isLoan ? _defaultLoanEndDate(state.currentDate) : null;
+        if (loanEnd != null && loanEnd.isAfter(DateTime(player.contract.endSeason, 12, 31))) continue;
+        final share = isLoan ? 75 : 100;
         final kind = isLoan
             ? TransferNegotiationKind.loan
             : TransferNegotiationKind.permanentTransfer;
@@ -202,7 +217,7 @@ abstract final class CpuUserOfferEngine {
           need: need,
           player: player,
           fee: fee,
-          salary: salary,
+          salary: isLoan ? max(1, salary * share ~/ 100) : salary,
         )) {
           continue;
         }
@@ -217,6 +232,19 @@ abstract final class CpuUserOfferEngine {
                 baseFee: fee,
               );
         if (maxFee < fee) continue;
+        // CPU prioriza opção para jovens úteis; obrigação só para necessidade
+        // imediata com capacidade de pagar o preço e o salário integral.
+        var purchaseKind = LoanPurchaseKind.none;
+        var purchaseFee = 0;
+        if (isLoan && player.age <= 28 && player.marketValue > 0 &&
+            player.marketValue <= 1000000000 &&
+            CpuFinancialEngine.canAfford(buyer: buyer, need: need, player: player,
+              fee: player.marketValue, salary: salary)) {
+          purchaseKind = need.currentDepth < need.minimumDepth &&
+              strategy.approach == CpuMarketApproach.ambitious
+              ? LoanPurchaseKind.obligation : LoanPurchaseKind.option;
+          purchaseFee = player.marketValue;
+        }
 
         final needFit = need.priority * 8;
         final upgradeScore = CpuRecruitmentEngine.candidateScore(player, need);
@@ -241,7 +269,9 @@ abstract final class CpuUserOfferEngine {
             maxFee: maxFee,
             score: needFit + upgradeScore + affordability + jitter,
             kind: kind,
-            loanEndDate: isLoan ? _defaultLoanEndDate(state.currentDate) : null,
+            loanEndDate: loanEnd,
+            borrowerSalaryPercent: share,
+            purchaseKind: purchaseKind, purchaseFee: purchaseFee,
           ),
         );
       }
@@ -399,7 +429,7 @@ abstract final class CpuUserOfferEngine {
           .firstOrNull;
       return negotiation != null &&
           negotiation.status == TransferNegotiationStatus.received &&
-          !negotiation.nextActionDate.isBefore(state.currentDate);
+          MarketCareerEngine.invalidNegotiationReason(state, negotiation) == null;
     }
     if (event.type != CareerEventType.transferOffer ||
         event.playerId == null ||
@@ -428,7 +458,8 @@ abstract final class CpuUserOfferEngine {
       reservedCash: MarketCareerEngine.reservedCash(state, actualBuyer.id),
       reservedBudget: MarketCareerEngine.reservedTransferBudget(state, actualBuyer.id),
     );
-    if (buyer.squad.length >= TransferEngine.maximumSquadSize) return false;
+    if (!MarketCareerEngine.hasSquadSpace(state, actualBuyer) ||
+        state.preContractPlayerIds.contains(player.id)) return false;
     final need = needForPlayer(buyer: buyer, player: player);
     if (need == null || !CpuRecruitmentEngine.isUsefulUpgrade(player, need)) {
       return false;
@@ -511,7 +542,7 @@ abstract final class CpuUserOfferEngine {
 
   static String _offerMessage(CpuIncomingOffer offer) =>
       offer.kind == TransferNegotiationKind.loan
-          ? '${offer.buyer.name} pediu ${offer.player.displayName} por empréstimo até ${_dateLabel(offer.loanEndDate!)}.'
+          ? '${offer.buyer.name} pediu ${offer.player.displayName} por empréstimo até ${_dateLabel(offer.loanEndDate!)} (paga ${offer.borrowerSalaryPercent}% do salário).${offer.purchaseKind == LoanPurchaseKind.none ? '' : ' ${offer.purchaseKind.label}: ${_money(offer.purchaseFee)}.'}'
           : '${offer.buyer.name} enviou uma proposta de ${_money(offer.fee)} por ${offer.player.displayName}.';
 
   static String _dateLabel(DateTime value) =>

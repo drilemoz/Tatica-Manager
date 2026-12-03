@@ -1,3 +1,5 @@
+import '../player/player.dart';
+
 enum ScoutingLevel {
   initial,
   observed,
@@ -133,6 +135,9 @@ class TransferNegotiation {
     this.counterSalary,
     this.otherClubsInterested = 0,
     this.loanEndDate,
+    this.borrowerSalaryPercent = 100,
+    this.purchaseKind = LoanPurchaseKind.none,
+    this.purchaseFee = 0,
   });
 
   final String id;
@@ -153,6 +158,12 @@ class TransferNegotiation {
   final int? counterSalary;
   final int otherClubsInterested;
   final DateTime? loanEndDate;
+  final int borrowerSalaryPercent;
+  final LoanPurchaseKind purchaseKind;
+  final int purchaseFee;
+
+  int get mandatoryPurchaseFee => kind == TransferNegotiationKind.loan &&
+      purchaseKind == LoanPurchaseKind.obligation && purchaseFee > 0 ? purchaseFee : 0;
 
   TransferNegotiation copyWith({
     int? fee,
@@ -169,6 +180,7 @@ class TransferNegotiation {
     bool clearCounterSalary = false,
     int? otherClubsInterested,
     DateTime? loanEndDate,
+    int? borrowerSalaryPercent,
     bool clearLoanEndDate = false,
   }) =>
       TransferNegotiation(
@@ -192,6 +204,9 @@ class TransferNegotiation {
             clearCounterSalary ? null : (counterSalary ?? this.counterSalary),
         otherClubsInterested:
             otherClubsInterested ?? this.otherClubsInterested,
+        borrowerSalaryPercent: borrowerSalaryPercent ?? this.borrowerSalaryPercent,
+        purchaseKind: purchaseKind,
+        purchaseFee: purchaseFee,
         loanEndDate:
             clearLoanEndDate ? null : (loanEndDate ?? this.loanEndDate),
       );
@@ -215,6 +230,9 @@ class TransferNegotiation {
         'counterSalary': counterSalary,
         'otherClubsInterested': otherClubsInterested,
         'loanEndDate': loanEndDate?.toIso8601String(),
+        'borrowerSalaryPercent': borrowerSalaryPercent,
+        'purchaseKind': purchaseKind.name,
+        'purchaseFee': purchaseFee,
       };
 
   factory TransferNegotiation.fromJson(Map<String, dynamic> json) =>
@@ -247,6 +265,14 @@ class TransferNegotiation {
         counterSalary: json['counterSalary'] as int?,
         otherClubsInterested: json['otherClubsInterested'] as int? ?? 0,
         loanEndDate: DateTime.tryParse(json['loanEndDate'] as String? ?? ''),
+        purchaseKind: LoanPurchaseKind.values.firstWhere(
+          (kind) => kind.name == json['purchaseKind'],
+          orElse: () => LoanPurchaseKind.none,
+        ),
+        purchaseFee: (json['purchaseFee'] as num?)?.toInt() ?? 0,
+        borrowerSalaryPercent:
+            ((json['borrowerSalaryPercent'] as num?)?.toInt() ?? 100)
+                .clamp(0, 100).toInt(),
       );
 }
 
@@ -332,4 +358,44 @@ class TransferInstallmentPayment {
         paid: json['paid'] as bool? ?? false,
         paidAt: DateTime.tryParse(json['paidAt'] as String? ?? ''),
       );
+}
+
+/// Acordo independente da janela: luvas pagas na assinatura; vínculo começa
+/// somente após o fim do contrato anterior. Mantido também no histórico.
+enum PreContractStatus { pending, activated, cancelled }
+
+class PlayerPreContract {
+  const PlayerPreContract({required this.playerId, required this.playerName,
+    required this.fromClubId, required this.toClubId, required this.startSeason,
+    required this.endSeason, required this.salary, required this.signingBonus,
+    this.status = PreContractStatus.pending});
+  final String playerId, playerName, fromClubId, toClubId;
+  final int startSeason, endSeason, salary, signingBonus;
+  final PreContractStatus status;
+  String get id => 'precontract-$playerId-$startSeason-$toClubId';
+  bool get pending => status == PreContractStatus.pending;
+  PlayerPreContract withStatus(PreContractStatus next) => PlayerPreContract(
+    playerId: playerId, playerName: playerName, fromClubId: fromClubId,
+    toClubId: toClubId, startSeason: startSeason, endSeason: endSeason,
+    salary: salary, signingBonus: signingBonus, status: next);
+  Map<String, dynamic> toJson() => {
+    'playerId': playerId, 'playerName': playerName, 'fromClubId': fromClubId,
+    'toClubId': toClubId, 'startSeason': startSeason, 'endSeason': endSeason,
+    'salary': salary, 'signingBonus': signingBonus, 'status': status.name,
+  };
+  factory PlayerPreContract.fromJson(Map<String, dynamic> json) => PlayerPreContract(
+    playerId: json['playerId'] as String? ?? '',
+    playerName: json['playerName'] as String? ?? '',
+    fromClubId: json['fromClubId'] as String? ?? '',
+    toClubId: json['toClubId'] as String? ?? '',
+    startSeason: json['startSeason'] as int? ?? 0,
+    endSeason: json['endSeason'] as int? ?? 0,
+    salary: json['salary'] as int? ?? 0,
+    signingBonus: json['signingBonus'] as int? ?? 0,
+    status: PreContractStatus.values.firstWhere((s) => s.name == json['status'],
+      orElse: () => PreContractStatus.cancelled),
+  );
+  bool get isValid => playerId.isNotEmpty && fromClubId.isNotEmpty &&
+      toClubId.isNotEmpty && fromClubId != toClubId && startSeason > 0 &&
+      endSeason >= startSeason && salary > 0 && signingBonus >= 0;
 }

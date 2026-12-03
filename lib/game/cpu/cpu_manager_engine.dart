@@ -90,6 +90,8 @@ abstract final class CpuManagerEngine {
     String careerId = '',
     Map<String, int> reservedCash = const {},
     Map<String, int> reservedBudget = const {},
+    Set<String> protectedPlayerIds = const {},
+    Map<String, int> preContractSlots = const {},
   }) {
     Club spendingView(Club club) => CpuFinancialEngine.spendableClub(
       club, reservedCash: reservedCash[club.id] ?? 0,
@@ -100,8 +102,11 @@ abstract final class CpuManagerEngine {
       userClubId: userClubId,
       season: season,
       reservedCash: reservedCash,
+      protectedPlayerIds: protectedPlayerIds,
     );
     var workingFree = [...freeAgents];
+    bool hasSpace(Club club) => TransferEngine.occupiedSlots(club, workingClubs,
+      preContracts: preContractSlots[club.id] ?? 0) < TransferEngine.maximumSquadSize;
 
     if (!TransferWindowEngine.isOpen(currentDate)) {
       return CpuMarketResult(clubs: workingClubs, freeAgents: workingFree);
@@ -116,7 +121,7 @@ abstract final class CpuManagerEngine {
       final emergency =
           buyer.squad.length < TransferEngine.minimumSquadSize + 2;
       if (!emergency && !allowRegularMarket) continue;
-      if (buyer.squad.length >= TransferEngine.maximumSquadSize) continue;
+      if (!hasSpace(buyer)) continue;
 
       final needs = CpuSquadNeedsEngine.assess(buyer);
       final strategy = CpuMarketStrategyEngine.build(
@@ -139,6 +144,7 @@ abstract final class CpuManagerEngine {
         preferFreeAgents: strategy.preferFreeAgents,
         ambitious: strategy.approach == CpuMarketApproach.ambitious,
         randomSeed: strategy.targetSeed,
+        excludedPlayerIds: protectedPlayerIds,
         limit: maxTargetsPerClub,
       );
       if (targets.isEmpty) continue;
@@ -182,8 +188,7 @@ abstract final class CpuManagerEngine {
         (club) => club.id == plan.buyerId,
       );
       if (buyerIndex < 0) continue;
-      if (workingClubs[buyerIndex].squad.length >=
-          TransferEngine.maximumSquadSize) {
+      if (!hasSpace(workingClubs[buyerIndex])) {
         continue;
       }
 
@@ -305,6 +310,7 @@ abstract final class CpuManagerEngine {
     required String userClubId,
     required int season,
     required Map<String, int> reservedCash,
+    required Set<String> protectedPlayerIds,
   }) {
     return clubs.map((club) {
       if (club.id == userClubId) return club;
@@ -315,7 +321,7 @@ abstract final class CpuManagerEngine {
       var payroll = club.payroll;
       for (var index = 0; index < squad.length; index++) {
         final player = squad[index];
-        if (player.loan != null ||
+        if (protectedPlayerIds.contains(player.id) || player.loan != null ||
             !ContractLifecycleEngine.expiresThisSeason(player, season) ||
             player.overall < club.reputation - 12) {
           continue;

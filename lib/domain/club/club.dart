@@ -376,6 +376,7 @@ class Club {
     ),
     this.recentForm = const [],
     this.sponsorships = const [],
+    this.outgoingLoanPayroll = 0,
   });
 
   final String id;
@@ -397,7 +398,11 @@ class Club {
   final List<String> recentForm;
   final List<SponsorshipContract> sponsorships;
 
-  int get payroll => squad.fold(0, (sum, player) => sum + player.salary);
+  /// Derivado pelo CareerState dos vínculos ativos; não persistido em JSON.
+  final int outgoingLoanPayroll;
+
+  int get payroll => outgoingLoanPayroll + squad.fold<int>(0, (sum, player) =>
+      sum + (player.loan?.borrowerSalary(player.salary) ?? player.salary));
   double get averageOverall => squad.isEmpty ? 0 : squad.fold<int>(0, (sum, p) => sum + p.overall) / squad.length;
 
   Club copyWith({
@@ -420,6 +425,7 @@ class Club {
     List<Player>? squad,
     List<String>? recentForm,
     List<SponsorshipContract>? sponsorships,
+    int? outgoingLoanPayroll,
   }) =>
       Club(
         id: id ?? this.id,
@@ -440,6 +446,7 @@ class Club {
         squad: squad ?? this.squad,
         recentForm: recentForm ?? this.recentForm,
         sponsorships: sponsorships ?? this.sponsorships,
+        outgoingLoanPayroll: outgoingLoanPayroll ?? this.outgoingLoanPayroll,
       );
 
   Map<String, dynamic> toJson() => {

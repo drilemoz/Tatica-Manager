@@ -22,6 +22,22 @@ abstract final class TransferEngine {
   static const int minimumSquadSize = 20;
   static const int maximumSquadSize = 30;
 
+  /// Conservador: não presume vendas, opções exercidas ou futuras liberações.
+  static int occupiedSlots(Club club, Iterable<Club> clubs, {int preContracts = 0}) {
+    final ids = club.squad.map((player) => player.id).toSet();
+    for (final other in clubs) {
+      if (other.id == club.id) continue;
+      for (final player in other.squad) {
+        final loan = player.loan;
+        if (loan != null && loan.parentClubId == club.id &&
+            !(loan.hasPurchaseClause && loan.purchaseKind == LoanPurchaseKind.obligation)) {
+          ids.add(player.id);
+        }
+      }
+    }
+    return ids.length + preContracts;
+  }
+
   static int minimumFee({
     required Player player,
     required Club buyer,
@@ -66,6 +82,14 @@ abstract final class TransferEngine {
   }) {
     if (seller?.id == buyer.id) {
       return const TransferDecision(false, 'O comprador e o vendedor são o mesmo clube.');
+    }
+    if (buyer.squad.any((item) => item.id == player.id) ||
+        (seller != null && !seller.squad.any((item) => item.id == player.id)) ||
+        (seller == null && player.clubId != null)) {
+      return const TransferDecision(false, 'O vínculo do jogador mudou.');
+    }
+    if (seller == null && fee != 0) {
+      return const TransferDecision(false, 'Agente livre não possui taxa de transferência.');
     }
     if (player.loan != null) {
       return const TransferDecision(

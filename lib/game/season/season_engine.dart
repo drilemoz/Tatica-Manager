@@ -18,6 +18,7 @@ import '../competition/competition_schedule_engine.dart';
 import '../finance/club_administration_engine.dart';
 import '../finance/finance_engine.dart';
 import '../transfer/market_career_engine.dart';
+import '../transfer/transfer_engine.dart';
 import '../league/league_engine.dart';
 import '../lineup/lineup_engine.dart';
 import '../career/board_objective_engine.dart';
@@ -276,7 +277,9 @@ abstract final class SeasonEngine {
       final oldCount = club.squad.length;
       // O treinador humano decide as contratações normais. A CPU só pode
       // contratar se pagar as luvas e preservar três folhas projetadas.
-      while (!isManaged && club.squad.length < 22) {
+      bool hasSpace() => TransferEngine.occupiedSlots(club, state.clubs,
+        preContracts: state.pendingPreContractSlots(club.id)) < TransferEngine.maximumSquadSize;
+      while (!isManaged && club.squad.length < 22 && hasSpace()) {
         final candidates = freeAgents.where((player) =>
             !protectedReleasedIds.contains(player.id)).toList()
           ..sort((a, b) => b.overall.compareTo(a.overall));
@@ -316,7 +319,7 @@ abstract final class SeasonEngine {
       const minimum = 16;
       var emergencyCount = 0;
       while (club.squad.length < minimum ||
-          (club.squad.length < 30 &&
+          (hasSpace() &&
           !club.squad.any((player) => player.primaryPosition == PlayerPosition.gol))) {
         final needsKeeper = !club.squad.any(
           (player) => player.primaryPosition == PlayerPosition.gol,

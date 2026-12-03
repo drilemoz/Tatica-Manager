@@ -10,6 +10,7 @@ import '../../domain/reward/reward_models.dart';
 import '../../domain/season/career_event.dart';
 import '../../domain/season/career_state.dart';
 import '../../domain/tactic/tactic.dart';
+import '../../domain/transfer/market_career.dart';
 import '../../game/cpu/cpu_manager_engine.dart';
 import '../../game/cpu/cpu_market_news_engine.dart';
 import '../../game/career/board_objective_engine.dart';
@@ -574,6 +575,10 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
         round: round,
         currentDate: career.currentDate,
         careerId: career.careerId,
+        protectedPlayerIds: {...career.preContractPlayerIds, ...career.transferNegotiations
+            .where((item) => item.status.isOpen).map((item) => item.playerId)},
+        preContractSlots: {for (final club in clubs)
+          club.id: career.pendingPreContractSlots(club.id)},
         reservedCash: {
           for (final club in clubs)
             club.id: MarketCareerEngine.reservedCash(career, club.id),

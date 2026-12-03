@@ -17,10 +17,8 @@ abstract final class CpuFinancialRecoveryEngine {
   static CareerState review(CareerState state) {
     // Revisão semanal; não é necessário persistir um agendamento adicional.
     if (state.currentDate.weekday != DateTime.monday) return state;
-    final negotiatedIds = state.transferNegotiations
-        .where((item) => item.status.isOpen)
-        .map((item) => item.playerId)
-        .toSet();
+    final negotiatedIds = {...state.preContractPlayerIds, ...state.transferNegotiations
+        .where((item) => item.status.isOpen).map((item) => item.playerId)};
     var changed = false;
     final clubs = state.clubs.map((club) {
       // Nunca tomar decisões de elenco pelo treinador humano.

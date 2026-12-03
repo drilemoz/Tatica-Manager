@@ -88,6 +88,8 @@ void main() {
             userClubId: state.userClubId, season: state.season,
             round: state.roundIndex, currentDate: state.currentDate,
             careerId: state.careerId,
+            protectedPlayerIds: state.transferNegotiations
+                .where((item) => item.status.isOpen).map((item) => item.playerId).toSet(),
             reservedCash: {
               for (final club in state.clubs)
                 club.id: MarketCareerEngine.reservedCash(state, club.id),

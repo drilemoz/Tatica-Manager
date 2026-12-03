@@ -2,6 +2,7 @@ import '../../domain/club/club.dart';
 import '../../domain/player/player.dart';
 import '../../domain/season/career_state.dart';
 import '../lineup/lineup_engine.dart';
+import 'pre_contract_engine.dart';
 
 class ContractLifecycleResult {
   const ContractLifecycleResult({
@@ -93,7 +94,7 @@ abstract final class ContractLifecycleEngine {
     final freeAgents = freeById.values.toList(growable: false);
     if (freeAgents.length != state.freeAgents.length) changed = true;
 
-    final next = changed
+    final releasedState = changed
         ? state.copyWith(
             clubs: clubs,
             freeAgents: freeAgents,
@@ -101,10 +102,11 @@ abstract final class ContractLifecycleEngine {
           )
         : state;
 
+    final next = PreContractEngine.activate(releasedState);
     return ContractLifecycleResult(
       state: next,
-      releasedPlayers: released,
-      changed: changed,
+      releasedPlayers: released.where((player) => next.freeAgents.any((p) => p.id == player.id)).toList(),
+      changed: changed || !identical(next, releasedState),
     );
   }
 

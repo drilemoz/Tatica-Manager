@@ -127,7 +127,7 @@ class GameSettings {
 }
 
 class CareerState {
-  const CareerState({
+  CareerState({
     required this.schemaVersion,
     required this.careerId,
     required this.careerName,
@@ -145,7 +145,7 @@ class CareerState {
     required this.roundIndex,
     required this.currentDate,
     required this.userClubId,
-    required this.clubs,
+    required List<Club> clubs,
     required this.freeAgents,
     required this.fixtures,
     required this.standings,
@@ -160,6 +160,7 @@ class CareerState {
     required this.settings,
     this.managerHistory = const [],
     this.scoutingReports = const [],
+    this.preContracts = const [],
     this.transferNegotiations = const [],
     this.transferInstallments = const [],
     this.inbox = const [],
@@ -169,7 +170,31 @@ class CareerState {
     this.competitionStates = const [],
     this.trainingPlan = const TrainingPlan(),
     this.lastMatch,
-  });
+  }) : clubs = _withLoanPayroll(clubs);
+
+  /// Recalcula a parte salarial do cedente em cada novo estado, incluindo
+  /// carregamento de saves, renovações, devoluções e fim de contrato.
+  static List<Club> _withLoanPayroll(List<Club> clubs) {
+    final ids = clubs.map((club) => club.id).toSet();
+    final shares = <String, int>{};
+    for (final club in clubs) {
+      for (final player in club.squad) {
+        final loan = player.loan;
+        if (loan == null || !ids.contains(loan.parentClubId) ||
+            loan.parentClubId == club.id) continue;
+        shares.update(loan.parentClubId, (value) => value + loan.parentSalary(player.salary),
+            ifAbsent: () => loan.parentSalary(player.salary));
+      }
+    }
+    if (clubs.every((club) => club.outgoingLoanPayroll == (shares[club.id] ?? 0))) {
+      return clubs;
+    }
+    return clubs.map((club) {
+      final amount = shares[club.id] ?? 0;
+      return club.outgoingLoanPayroll == amount ? club :
+          club.copyWith(outgoingLoanPayroll: amount);
+    }).toList(growable: false);
+  }
 
   static const int currentSchemaVersion = 16;
   static const int maxStoredNews = 120;
@@ -207,6 +232,13 @@ class CareerState {
   final GameSettings settings;
   final List<ManagerCareerHistoryEntry> managerHistory;
   final List<PlayerScoutingReport> scoutingReports;
+  final List<PlayerPreContract> preContracts;
+  Set<String> get preContractPlayerIds => preContracts.where((item) => item.pending)
+      .map((item) => item.playerId).toSet();
+  int pendingPreContractSlots(String clubId) => preContracts.where((item) =>
+      item.pending && item.toClubId == clubId).map((item) => item.playerId).toSet().length;
+  int pendingPreContractPayroll(String clubId) => preContracts.where((item) =>
+      item.pending && item.toClubId == clubId).fold<int>(0, (sum, item) => sum + item.salary);
   final List<TransferNegotiation> transferNegotiations;
   final List<TransferInstallmentPayment> transferInstallments;
   final List<InboxMessage> inbox;
@@ -445,6 +477,7 @@ class CareerState {
     GameSettings? settings,
     List<ManagerCareerHistoryEntry>? managerHistory,
     List<PlayerScoutingReport>? scoutingReports,
+    List<PlayerPreContract>? preContracts,
     List<TransferNegotiation>? transferNegotiations,
     List<TransferInstallmentPayment>? transferInstallments,
     List<InboxMessage>? inbox,
@@ -517,6 +550,7 @@ class CareerState {
       settings: settings ?? this.settings,
       managerHistory: managerHistory ?? this.managerHistory,
       scoutingReports: scoutingReports ?? this.scoutingReports,
+      preContracts: preContracts ?? this.preContracts,
       transferNegotiations: transferNegotiations ?? this.transferNegotiations,
       transferInstallments: transferInstallments ?? this.transferInstallments,
       inbox: inbox ?? this.inbox,
@@ -558,6 +592,7 @@ class CareerState {
         'settings': settings.toJson(),
         'managerHistory': managerHistory.map((e) => e.toJson()).toList(),
         'scoutingReports': scoutingReports.map((e) => e.toJson()).toList(),
+        'preContracts': preContracts.map((e) => e.toJson()).toList(),
         'transferNegotiations': transferNegotiations.map((e) => e.toJson()).toList(),
         'transferInstallments': transferInstallments.map((e) => e.toJson()).toList(),
         'inbox': inbox.map((e) => e.toJson()).toList(),
@@ -775,6 +810,10 @@ class CareerState {
           .map((item) => PlayerScoutingReport.fromJson(Map<String, dynamic>.from(item)))
           .where((item) => item.playerId.isNotEmpty)
           .toList(growable: false),
+      preContracts: ((json['preContracts'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((item) => PlayerPreContract.fromJson(Map<String, dynamic>.from(item)))
+          .where((item) => item.isValid).toList(growable: false),
       transferNegotiations: ((json['transferNegotiations'] as List?) ?? const [])
           .whereType<Map>()
           .map((item) => TransferNegotiation.fromJson(Map<String, dynamic>.from(item)))

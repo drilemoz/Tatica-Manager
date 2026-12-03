@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/formatters.dart';
 import '../../domain/finance/finance.dart';
+import '../../domain/player/player.dart';
 import '../../domain/season/career_event.dart';
 import '../../domain/season/career_state.dart';
 import '../../domain/transfer/market_career.dart';
 import '../../domain/transfer/transfer.dart';
 import '../../game/contract/contract_engine.dart';
+import '../../game/contract/pre_contract_engine.dart';
 import '../../game/cpu/cpu_recruitment_engine.dart';
+import '../../game/cpu/cpu_financial_engine.dart';
 import '../../game/cpu/cpu_user_offer_engine.dart';
 import '../../game/lineup/lineup_engine.dart';
 import '../../game/transfer/market_career_engine.dart';
@@ -23,6 +26,7 @@ class TransferController {
   TransferController(this.ref);
 
   final Ref ref;
+  bool _completingNegotiation = false;
 
   GameController get _game => ref.read(gameControllerProvider.notifier);
 
@@ -105,6 +109,72 @@ class TransferController {
         accepted: false,
         message: error.message.toString(),
       );
+    }
+  }
+
+  Future<TransferOperationResult> signPreContract(String playerId, {
+    required int salary, required int years,
+  }) async {
+    final career = ref.read(gameControllerProvider).career;
+    if (career == null || _completingNegotiation) {
+      return const TransferOperationResult(accepted: false, message: 'Operação indisponível.');
+    }
+    _completingNegotiation = true;
+    try {
+      final next = PreContractEngine.sign(career, playerId, salary: salary, years: years);
+      final saved = await _game.commitCareer(next, message: 'Pré-contrato assinado.');
+      return TransferOperationResult(accepted: saved,
+        message: saved ? 'Pré-contrato assinado.' : 'Não foi possível salvar o acordo.');
+    } on StateError catch (error) {
+      return TransferOperationResult(accepted: false, message: error.message.toString());
+    } finally {
+      _completingNegotiation = false;
+    }
+  }
+
+  Future<TransferOperationResult> startLoanNegotiation({
+    required String playerId,
+    required int fee,
+    required int borrowerSalaryPercent,
+    required DateTime endDate,
+    LoanPurchaseKind purchaseKind = LoanPurchaseKind.none,
+    int purchaseFee = 0,
+  }) async {
+    final career = ref.read(gameControllerProvider).career;
+    if (career == null) {
+      return const TransferOperationResult(accepted: false, message: 'Nenhuma carreira ativa.');
+    }
+    try {
+      final negotiation = MarketCareerEngine.createLoanNegotiation(
+        state: career, playerId: playerId, fee: fee,
+        borrowerSalaryPercent: borrowerSalaryPercent, endDate: endDate,
+        purchaseKind: purchaseKind, purchaseFee: purchaseFee,
+      );
+      final saved = await _game.commitCareer(career.copyWith(
+        transferNegotiations: [...career.transferNegotiations, negotiation],
+      ), message: 'Proposta de empréstimo enviada. Avance o dia para receber a resposta.');
+      return TransferOperationResult(accepted: saved,
+          message: saved ? 'Proposta de empréstimo enviada.' : 'Não foi possível salvar a proposta.');
+    } on StateError catch (error) {
+      return TransferOperationResult(accepted: false, message: error.message.toString());
+    }
+  }
+
+  Future<TransferOperationResult> exerciseLoanOption(String playerId) async {
+    final career = ref.read(gameControllerProvider).career;
+    if (career == null || _completingNegotiation) {
+      return const TransferOperationResult(accepted: false, message: 'Operação indisponível.');
+    }
+    _completingNegotiation = true;
+    try {
+      final next = MarketCareerEngine.exerciseLoanOption(career, playerId);
+      final saved = await _game.commitCareer(next, message: 'Opção de compra exercida.');
+      return TransferOperationResult(accepted: saved,
+        message: saved ? 'Compra concluída.' : 'Não foi possível salvar a compra.');
+    } on StateError catch (error) {
+      return TransferOperationResult(accepted: false, message: error.message.toString());
+    } finally {
+      _completingNegotiation = false;
     }
   }
 
@@ -392,13 +462,25 @@ class TransferController {
         message: 'A negociação ainda não está pronta para conclusão.',
       );
     }
-    if (negotiation.kind == TransferNegotiationKind.permanentTransfer) {
-      return _completePermanentNegotiation(career, negotiation);
+    final invalid = MarketCareerEngine.invalidNegotiationReason(career, negotiation);
+    if (invalid != null) {
+      return TransferOperationResult(accepted: false, message: invalid);
     }
-    if (negotiation.kind == TransferNegotiationKind.contractRenewal) {
-      return _completeRenewalNegotiation(career, negotiation);
+    if (_completingNegotiation) {
+      return const TransferOperationResult(accepted: false, message: 'Já existe uma conclusão em andamento.');
     }
-    return _completeLoanNegotiation(career, negotiation);
+    _completingNegotiation = true;
+    try {
+      if (negotiation.kind == TransferNegotiationKind.permanentTransfer) {
+        return await _completePermanentNegotiation(career, negotiation);
+      }
+      if (negotiation.kind == TransferNegotiationKind.contractRenewal) {
+        return await _completeRenewalNegotiation(career, negotiation);
+      }
+      return await _completeLoanNegotiation(career, negotiation);
+    } finally {
+      _completingNegotiation = false;
+    }
   }
 
   Future<TransferOperationResult> buyPlayer({
@@ -461,7 +543,11 @@ class TransferController {
       negotiation.installments,
     );
     final userIsBuyer = buyer.id == career.userClubId;
-    final signingCash = userIsBuyer ? negotiation.signingBonus : 0;
+    final signingCash = negotiation.signingBonus;
+    final constraint = MarketCareerEngine.purchaseConstraint(career, negotiation);
+    if (constraint != null) {
+      return TransferOperationResult(accepted: false, message: constraint);
+    }
     if (MarketCareerEngine.availableCash(career, buyer.id,
             excludingNegotiationId: negotiation.id) < negotiation.fee + signingCash) {
       return TransferOperationResult(
@@ -516,24 +602,26 @@ class TransferController {
       return club;
     }).toList(growable: false);
     final finances = [...career.finances];
-    if (userIsBuyer && negotiation.signingBonus > 0) {
+    if (negotiation.signingBonus > 0) {
       final signedBuyer = execution.buyer.copyWith(
         money: execution.buyer.money - negotiation.signingBonus,
       );
       clubs = clubs
           .map((club) => club.id == buyer.id ? signedBuyer : club)
           .toList(growable: false);
-      finances.add(
-        FinanceTransaction(
-          id: '${negotiation.id}-signing',
-          season: career.season,
-          round: career.currentRound,
-          kind: FinanceKind.signingBonus,
-          description: 'Bônus de assinatura de ${player.displayName}',
-          amount: -negotiation.signingBonus,
-          createdAt: career.currentDate,
-        ),
-      );
+      if (userIsBuyer) {
+        finances.add(
+          FinanceTransaction(
+            id: '${negotiation.id}-signing',
+            season: career.season,
+            round: career.currentRound,
+            kind: FinanceKind.signingBonus,
+            description: 'Bônus de assinatura de ${player.displayName}',
+            amount: -negotiation.signingBonus,
+            createdAt: career.currentDate,
+          ),
+        );
+      }
     }
     if (buyer.id == career.userClubId && upfront > 0) {
       finances.add(
@@ -587,12 +675,15 @@ class TransferController {
         transferInstallments: [...next.transferInstallments, ...installments],
       );
     }
-    await _game.commitCareer(
+    final saved = await _game.commitCareer(
       next,
       message: seller?.id == career.userClubId
           ? 'Venda concluída: ${player.displayName} → ${buyer.name} por ${formatMoney(negotiation.fee)}.'
           : '${player.displayName} foi contratado por ${formatMoney(negotiation.fee)}.',
     );
+    if (!saved) {
+      return const TransferOperationResult(accepted: false, message: 'Não foi possível salvar a operação. Tente novamente.');
+    }
     return const TransferOperationResult(
       accepted: true,
       message: 'Negociação concluída.',
@@ -672,10 +763,13 @@ class TransferController {
       ],
     );
     next = MarketCareerEngine.markCompleted(next, negotiation.id);
-    await _game.commitCareer(
+    final saved = await _game.commitCareer(
       next,
       message: '${result.message} Luvas: ${formatMoney(result.signingCost)}.',
     );
+    if (!saved) {
+      return const TransferOperationResult(accepted: false, message: 'Não foi possível salvar a operação. Tente novamente.');
+    }
     return const TransferOperationResult(
       accepted: true,
       message: 'Renovação concluída.',
@@ -693,12 +787,14 @@ class TransferController {
       );
     }
     try {
-      var next = MarketCareerEngine.completeLoan(career, negotiation.id);
-      next = MarketCareerEngine.markCompleted(next, negotiation.id);
-      await _game.commitCareer(
+      final next = MarketCareerEngine.completeLoan(career, negotiation.id);
+      final saved = await _game.commitCareer(
         next,
-        message: 'Empréstimo concluído. A folha salarial foi atualizada pelo elenco atual.',
+        message: 'Empréstimo concluído. A divisão salarial e a taxa foram registradas.',
       );
+      if (!saved) {
+        return const TransferOperationResult(accepted: false, message: 'Não foi possível salvar a operação. Tente novamente.');
+      }
       return const TransferOperationResult(
         accepted: true,
         message: 'Empréstimo concluído.',
@@ -771,12 +867,24 @@ class TransferController {
       );
     }
     final player = matches.first;
+    if (player.loan != null || career.preContractPlayerIds.contains(player.id) || career.transferNegotiations.any((item) =>
+        item.playerId == player.id && item.status.isOpen)) {
+      return const PlayerSalePreview(available: false, message: 'Jogador emprestado ou em negociação ativa.');
+    }
 
     final candidates = <PlayerSaleOffer>[];
     for (final buyer in career.clubs.where((club) => club.id != userClub.id)) {
-      if (buyer.squad.length >= TransferEngine.maximumSquadSize) continue;
+      if (!MarketCareerEngine.hasSquadSpace(career, buyer)) continue;
       final fee = TransferEngine.saleOfferFee(player: player, buyer: buyer);
-      if (buyer.money < fee || buyer.transferBudget < fee) continue;
+      final spendable = CpuFinancialEngine.spendableClub(buyer,
+          reservedCash: MarketCareerEngine.reservedCash(career, buyer.id),
+          reservedBudget: MarketCareerEngine.reservedTransferBudget(career, buyer.id));
+      final need = CpuUserOfferEngine.needForPlayer(buyer: spendable, player: player);
+      if (need == null || !CpuRecruitmentEngine.isUsefulUpgrade(player, need) ||
+          !CpuFinancialEngine.canAfford(buyer: spendable, need: need, player: player,
+              fee: fee, salary: CpuRecruitmentEngine.salaryOffer(player, buyer))) {
+        continue;
+      }
       candidates.add(
         PlayerSaleOffer(
           playerId: player.id,

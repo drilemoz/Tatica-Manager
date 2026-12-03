@@ -104,6 +104,11 @@ class _NegotiationsTabState extends ConsumerState<_NegotiationsTab> {
     }).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
 
+    final agreements = widget.career.preContracts.where((a) =>
+      (a.toClubId == widget.career.userClubId || a.fromClubId == widget.career.userClubId) &&
+      (_filter == _NegotiationFilter.all ||
+       (_filter == _NegotiationFilter.active && a.pending) ||
+       (_filter == _NegotiationFilter.history && !a.pending))).toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 110),
       children: [
@@ -125,7 +130,18 @@ class _NegotiationsTabState extends ConsumerState<_NegotiationsTab> {
           }).toList(growable: false),
         ),
         const SizedBox(height: 10),
-        if (negotiations.isEmpty)
+        for (final agreement in agreements)
+          Card(child: ListTile(
+            leading: const Icon(Icons.event_available_outlined),
+            title: Text(agreement.playerName),
+            subtitle: Text('Pré-contrato • ${agreement.startSeason}–${agreement.endSeason} • ${formatMoney(agreement.salary)}/mês\nLuvas pagas: ${formatMoney(agreement.signingBonus)}'),
+            trailing: Text(switch (agreement.status) {
+              PreContractStatus.pending => 'Agendado',
+              PreContractStatus.activated => 'Concluído',
+              PreContractStatus.cancelled => 'Cancelado',
+            }),
+          )),
+        if (negotiations.isEmpty && agreements.isEmpty)
           _EmptyMarketState(
             icon: _filter == _NegotiationFilter.history
                 ? Icons.history_rounded
@@ -450,7 +466,14 @@ class _NegotiationCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 6,
             children: [
-              _MiniTag('Salário ${formatMoney(negotiation.salary)}/mês'),
+              if (negotiation.kind == TransferNegotiationKind.loan) ...[
+                _MiniTag('Receptor ${negotiation.borrowerSalaryPercent}% · ${formatMoney(negotiation.salary * negotiation.borrowerSalaryPercent ~/ 100)}/mês'),
+                _MiniTag('Origem ${100 - negotiation.borrowerSalaryPercent}%'),
+                _MiniTag('Taxa ${formatMoney(negotiation.fee)}'),
+                if (negotiation.purchaseKind != LoanPurchaseKind.none)
+                  _MiniTag('${negotiation.purchaseKind.label} ${formatMoney(negotiation.purchaseFee)}'),
+              ] else
+                _MiniTag('Salário ${formatMoney(negotiation.salary)}/mês'),
               if (negotiation.kind != TransferNegotiationKind.loan)
                 _MiniTag('${negotiation.contractYears} ano(s)'),
               if (negotiation.kind == TransferNegotiationKind.loan &&

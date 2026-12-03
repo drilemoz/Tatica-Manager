@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../domain/club/club.dart';
+import '../../domain/contract/contract.dart';
 import '../../domain/finance/finance.dart';
 import '../../domain/player/player.dart';
 import '../../domain/season/career_event.dart';
@@ -8,7 +9,12 @@ import '../../domain/season/career_state.dart';
 import '../../domain/transfer/market_career.dart';
 import '../contract/contract_engine.dart';
 import '../lineup/lineup_engine.dart';
+import '../cpu/cpu_financial_engine.dart';
+import '../cpu/cpu_recruitment_engine.dart';
+import '../cpu/cpu_squad_needs_engine.dart';
+import '../cpu/cpu_selling_engine.dart';
 import 'transfer_engine.dart';
+import 'transfer_window_engine.dart';
 
 class MarketCareerAdvance {
   const MarketCareerAdvance({
@@ -21,6 +27,106 @@ class MarketCareerAdvance {
 }
 
 abstract final class MarketCareerEngine {
+  static const int responseValidityDays = 5;
+
+  static bool hasSquadSpace(CareerState state, Club club) =>
+      TransferEngine.occupiedSlots(club, state.clubs,
+        preContracts: state.pendingPreContractSlots(club.id)) < TransferEngine.maximumSquadSize;
+
+  static void _requireWindow(CareerState state) {
+    if (!TransferWindowEngine.isOpen(state.currentDate)) {
+      throw StateError('A janela de transferências está fechada.');
+    }
+  }
+
+  static String _uniqueId(CareerState state, String base) {
+    final used = state.transferNegotiations.map((item) => item.id).toSet();
+    var id = base;
+    var suffix = 1;
+    while (used.contains(id)) {
+      id = '$base-${suffix++}';
+    }
+    return id;
+  }
+
+  /// Propostas pendentes não sobrevivem ao encerramento da janela ou a uma
+  /// mudança de vínculo. Renovações são independentes da janela.
+  static String? invalidNegotiationReason(
+    CareerState state, TransferNegotiation negotiation,
+  ) {
+    if (state.preContractPlayerIds.contains(negotiation.playerId)) {
+      return 'O jogador já assinou um pré-contrato.';
+    }
+    if (negotiation.kind != TransferNegotiationKind.contractRenewal) {
+      if (!TransferWindowEngine.isOpen(state.currentDate) ||
+          TransferWindowEngine.periodKey(negotiation.startedAt) !=
+              TransferWindowEngine.periodKey(state.currentDate)) {
+        return 'A janela desta negociação foi encerrada.';
+      }
+      final located = _locatePlayer(state, negotiation.playerId);
+      if (located == null || located.$2?.id != negotiation.fromClubId ||
+          located.$1.loan != null ||
+          negotiation.fromClubId == negotiation.toClubId ||
+          !state.clubs.any((club) => club.id == negotiation.toClubId)) {
+        return 'O vínculo ou os clubes da negociação não estão mais disponíveis.';
+      }
+      if (negotiation.kind == TransferNegotiationKind.loan &&
+          (!canLoanPlayer(state, located.$1, located.$2) ||
+              !_validLoanEnd(state, located.$1, negotiation.loanEndDate))) {
+        return 'O empréstimo deixou de estar disponível.';
+      }
+    } else if (negotiation.toClubId != state.userClubId ||
+        negotiation.fromClubId != state.userClubId ||
+        userContractPlayerLocation(state, negotiation.playerId) == null) {
+      return 'O contrato não pertence mais ao seu clube.';
+    }
+    if (negotiation.status != TransferNegotiationStatus.waiting &&
+        _isBefore(negotiation.nextActionDate, state.currentDate)) {
+      return 'O prazo de resposta da negociação expirou.';
+    }
+    return null;
+  }
+
+  /// Caixa e verba livres, incluindo compromissos de outros acordos. A CPU
+  /// também reavalia necessidade e teto esportivo antes de comprar do usuário.
+  static String? purchaseConstraint(
+    CareerState state, TransferNegotiation negotiation,
+  ) {
+    final buyer = state.clubs.where((club) => club.id == negotiation.toClubId).firstOrNull;
+    final player = _findPlayer(state, negotiation.playerId);
+    if (buyer == null || player == null) return 'Comprador ou jogador indisponível.';
+    if (!hasSquadSpace(state, buyer)) return 'O clube não possui vaga livre após os compromissos futuros.';
+    final cash = availableCash(state, buyer.id, excludingNegotiationId: negotiation.id);
+    final budget = buyer.transferBudget - reservedTransferBudget(state, buyer.id,
+        excludingNegotiationId: negotiation.id);
+    if (negotiation.fee < 0 || negotiation.signingBonus < 0 ||
+        negotiation.salary <= 0 || negotiation.contractYears < 1 ||
+        negotiation.contractYears > 5 || negotiation.installments < 1 ||
+        negotiation.installments > 4) {
+      return 'Condições inválidas.';
+    }
+    if (cash < negotiation.fee + negotiation.signingBonus || budget < negotiation.fee) {
+      return 'Caixa ou orçamento livre insuficiente para a proposta e as obrigações pendentes.';
+    }
+    if (buyer.id != state.userClubId && negotiation.kind == TransferNegotiationKind.permanentTransfer) {
+      final spendable = buyer.copyWith(money: cash - negotiation.signingBonus, transferBudget: budget);
+      final needs = CpuSquadNeedsEngine.assess(buyer).where((item) =>
+          item.matches(player) && CpuRecruitmentEngine.isUsefulUpgrade(player, item));
+      final base = TransferEngine.saleOfferFee(player: player, buyer: buyer);
+      final viable = needs.any((need) {
+        final multiplier = need.currentDepth < need.minimumDepth
+            ? 1.28 : need.priority >= 80 ? 1.20 : 1.12;
+        return negotiation.fee <= (base * multiplier).round() &&
+            CpuFinancialEngine.canAfford(buyer: spendable, need: need,
+                player: player, fee: negotiation.fee, salary: negotiation.salary);
+      });
+      if (!viable) {
+        return 'O comprador reavaliou suas necessidades, teto e capacidade financeira.';
+      }
+    }
+    return null;
+  }
+
   static CareerState startScouting(CareerState state, String playerId) {
     if (state.scoutingReports.any((item) => item.playerId == playerId)) {
       return state;
@@ -73,6 +179,7 @@ abstract final class MarketCareerEngine {
     required int signingBonus,
     required int installments,
   }) {
+    _requireWindow(state);
     final located = _locatePlayer(state, playerId);
     if (located == null) {
       throw StateError('Jogador não encontrado no mercado.');
@@ -86,6 +193,7 @@ abstract final class MarketCareerEngine {
     if (_hasOpenNegotiation(state, playerId)) {
       throw StateError('Já existe uma negociação ativa por esse jogador.');
     }
+    if (!hasSquadSpace(state, state.userClub)) throw StateError('Elenco sem vaga livre após compromissos futuros.');
     final interestSeed = _stableSeed(
       '${state.careerId}|${state.season}|${state.currentDate.toIso8601String()}|$playerId',
     );
@@ -102,7 +210,7 @@ abstract final class MarketCareerEngine {
       signingBonus: proposedBonus,
     );
     return TransferNegotiation(
-      id: 'neg-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId',
+      id: _uniqueId(state, 'neg-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId'),
       playerId: playerId,
       fromClubId: located.$2?.id,
       toClubId: state.userClubId,
@@ -139,7 +247,7 @@ abstract final class MarketCareerEngine {
       signingBonus: signingBonus,
     );
     return TransferNegotiation(
-      id: 'renew-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId',
+      id: _uniqueId(state, 'renew-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId'),
       playerId: playerId,
       kind: TransferNegotiationKind.contractRenewal,
       fromClubId: state.userClubId,
@@ -156,6 +264,100 @@ abstract final class MarketCareerEngine {
     );
   }
 
+  static bool canLoanPlayer(CareerState state, Player player, Club? seller) {
+    if (seller == null || player.loan != null || state.preContractPlayerIds.contains(player.id) ||
+        player.contract.endSeason < state.season ||
+        seller.squad.length <= TransferEngine.minimumSquadSize) return false;
+    if (player.availableForLoan) return true;
+    if (seller.id == state.userClubId) return false;
+    return CpuSellingEngine.assess(club: seller, player: player,
+        season: state.season).sellable;
+  }
+
+  static bool _validLoanEnd(CareerState state, Player player, DateTime? end) =>
+      end != null && end.isAfter(state.currentDate) &&
+      !end.isAfter(DateTime(player.contract.endSeason, 12, 31)) &&
+      !end.isAfter(DateTime(state.currentDate.year + 1, 12, 31));
+
+  static String? _loanConstraint(CareerState state, TransferNegotiation negotiation,
+      Club seller, Club buyer, Player player) {
+    if (!canLoanPlayer(state, player, seller) ||
+        !_validLoanEnd(state, player, negotiation.loanEndDate)) {
+      return 'Atleta ou prazo de empréstimo indisponível.';
+    }
+    if (!hasSquadSpace(state, buyer)) {
+      return 'O clube receptor atingiu o limite de elenco.';
+    }
+    if (negotiation.borrowerSalaryPercent < 0 ||
+        negotiation.borrowerSalaryPercent > 100 || negotiation.fee < 0 ||
+        negotiation.fee > 1000000000) {
+      return 'Condições financeiras do empréstimo inválidas.';
+    }
+    final hasClause = negotiation.purchaseKind != LoanPurchaseKind.none;
+    if ((!hasClause && negotiation.purchaseFee != 0) ||
+        (hasClause && (negotiation.purchaseFee <= 0 ||
+            negotiation.purchaseFee > 1000000000 || negotiation.salary <= 0))) {
+      return 'Cláusula de compra inválida.';
+    }
+    if (hasClause && seller.id != state.userClubId &&
+        negotiation.purchaseFee < player.marketValue) {
+      return 'O clube de origem exige ao menos o valor de mercado pela cláusula.';
+    }
+    final share = player.salary * negotiation.borrowerSalaryPercent ~/ 100;
+    final cash = availableCash(state, buyer.id, excludingNegotiationId: negotiation.id);
+    final budget = buyer.transferBudget - reservedTransferBudget(state, buyer.id,
+        excludingNegotiationId: negotiation.id);
+    final commitment = negotiation.fee + negotiation.mandatoryPurchaseFee;
+    final salaryBuffer = negotiation.mandatoryPurchaseFee > 0
+        ? max(share, negotiation.salary) : share;
+    if (cash < commitment + salaryBuffer || budget < commitment) {
+      return 'Caixa ou verba insuficiente para taxa, salário e obrigação de compra.';
+    }
+    if (buyer.id != state.userClubId && negotiation.mandatoryPurchaseFee > 0) {
+      final spendable = buyer.copyWith(money: cash, transferBudget: budget);
+      final viable = CpuSquadNeedsEngine.assess(buyer).any((need) =>
+        need.matches(player) && CpuRecruitmentEngine.isUsefulUpgrade(player, need) &&
+        CpuFinancialEngine.canAfford(buyer: spendable, need: need, player: player,
+          fee: commitment, salary: negotiation.salary));
+      if (!viable) return 'A CPU não pode assumir a compra obrigatória.';
+    }
+    return null;
+  }
+
+  static TransferNegotiation createLoanNegotiation({
+    required CareerState state,
+    required String playerId,
+    required int fee,
+    required int borrowerSalaryPercent,
+    required DateTime endDate,
+    LoanPurchaseKind purchaseKind = LoanPurchaseKind.none,
+    int purchaseFee = 0,
+  }) {
+    _requireWindow(state);
+    final located = _locatePlayer(state, playerId);
+    final seller = located?.$2;
+    final player = located?.$1;
+    if (seller == null || player == null || seller.id == state.userClubId ||
+        _hasOpenNegotiation(state, playerId)) {
+      throw StateError('Jogador indisponível para nova negociação.');
+    }
+    final proposal = TransferNegotiation(
+      id: _uniqueId(state, 'loan-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId'),
+      playerId: playerId, fromClubId: seller.id, toClubId: state.userClubId,
+      kind: TransferNegotiationKind.loan, fee: fee, salary: player.salary,
+      borrowerSalaryPercent: borrowerSalaryPercent, loanEndDate: endDate,
+      purchaseKind: purchaseKind, purchaseFee: purchaseFee,
+      contractYears: 1, signingBonus: 0, installments: 1,
+      startedAt: state.currentDate,
+      nextActionDate: state.currentDate.add(const Duration(days: 1)),
+      status: TransferNegotiationStatus.waiting,
+      message: 'Proposta de empréstimo enviada ao clube de origem.',
+    );
+    final constraint = _loanConstraint(state, proposal, seller, state.userClub, player);
+    if (constraint != null) throw StateError(constraint);
+    return proposal;
+  }
+
   static TransferNegotiation createIncomingOffer({
     required CareerState state,
     required String playerId,
@@ -165,7 +367,18 @@ abstract final class MarketCareerEngine {
     required int years,
     TransferNegotiationKind kind = TransferNegotiationKind.permanentTransfer,
     DateTime? loanEndDate,
+    int borrowerSalaryPercent = 100,
+    LoanPurchaseKind purchaseKind = LoanPurchaseKind.none,
+    int purchaseFee = 0,
   }) {
+    _requireWindow(state);
+    if (kind != TransferNegotiationKind.loan &&
+        (purchaseKind != LoanPurchaseKind.none || purchaseFee != 0)) {
+      throw StateError('Cláusula de compra é exclusiva de empréstimos.');
+    }
+    if (kind == TransferNegotiationKind.contractRenewal) {
+      throw StateError('Renovações não são propostas de outro clube.');
+    }
     final seller = state.userClub;
     final player = seller.squad.where((item) => item.id == playerId).firstOrNull;
     final buyer = state.clubs.where((item) => item.id == buyerClubId).firstOrNull;
@@ -178,17 +391,19 @@ abstract final class MarketCareerEngine {
     if (_hasOpenNegotiation(state, playerId)) {
       throw StateError('Já existe uma negociação ativa por esse jogador.');
     }
-    if (kind == TransferNegotiationKind.loan && !player.availableForLoan) {
+    if (kind == TransferNegotiationKind.loan && (fee < 0 || !player.availableForLoan)) {
       throw StateError('O jogador não está disponível para empréstimo.');
     }
-    return TransferNegotiation(
-      id: 'incoming-${kind.name}-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId-$buyerClubId',
+    final proposal = TransferNegotiation(
+      id: _uniqueId(state, 'incoming-${kind.name}-${state.season}-${state.currentDate.millisecondsSinceEpoch}-$playerId-$buyerClubId'),
       playerId: playerId,
       kind: kind,
       fromClubId: seller.id,
       toClubId: buyer.id,
-      fee: kind == TransferNegotiationKind.loan ? 0 : fee.clamp(0, 1000000000).toInt(),
-      salary: salary.clamp(1, 100000000).toInt(),
+      fee: fee.clamp(0, 1000000000).toInt(),
+      borrowerSalaryPercent: borrowerSalaryPercent,
+      purchaseKind: purchaseKind, purchaseFee: purchaseFee,
+      salary: kind == TransferNegotiationKind.loan ? player.salary : salary.clamp(1, 100000000).toInt(),
       contractYears: kind == TransferNegotiationKind.loan
           ? 1
           : years.clamp(1, 5).toInt(),
@@ -204,6 +419,11 @@ abstract final class MarketCareerEngine {
           ? (loanEndDate ?? _defaultLoanEndDate(state.currentDate))
           : null,
     );
+    if (kind == TransferNegotiationKind.loan) {
+      final constraint = _loanConstraint(state, proposal, seller, buyer, player);
+      if (constraint != null) throw StateError(constraint);
+    }
+    return proposal;
   }
 
   static CareerState reviseNegotiation({
@@ -221,21 +441,25 @@ abstract final class MarketCareerEngine {
     if (negotiation == null || !negotiation.status.isOpen) {
       throw StateError('Negociação indisponível.');
     }
+    final invalid = invalidNegotiationReason(state, negotiation);
+    if (invalid != null) throw StateError(invalid);
     if (negotiation.kind == TransferNegotiationKind.loan) {
       throw StateError('A proposta de empréstimo não possui valores para revisar.');
     }
-    final proposedSalary = max(1, salary);
+    final incoming = negotiation.fromClubId == state.userClubId &&
+        negotiation.kind == TransferNegotiationKind.permanentTransfer;
+    final proposedSalary = incoming ? negotiation.salary : max(1, salary);
     final revised = negotiation.copyWith(
       fee: negotiation.kind == TransferNegotiationKind.contractRenewal ||
               negotiation.fromClubId == null
           ? 0
           : max(0, fee),
       salary: proposedSalary,
-      contractYears: years.clamp(1, 5).toInt(),
-      signingBonus: negotiation.kind == TransferNegotiationKind.contractRenewal
+      contractYears: incoming ? negotiation.contractYears : years.clamp(1, 5).toInt(),
+      signingBonus: incoming ? negotiation.signingBonus : negotiation.kind == TransferNegotiationKind.contractRenewal
           ? proposedSalary * 2
           : max(0, signingBonus),
-      installments: negotiation.kind == TransferNegotiationKind.contractRenewal ||
+      installments: incoming ? negotiation.installments : negotiation.kind == TransferNegotiationKind.contractRenewal ||
               negotiation.fromClubId == null
           ? 1
           : installments.clamp(1, 4).toInt(),
@@ -278,9 +502,21 @@ abstract final class MarketCareerEngine {
         if (negotiation.status != TransferNegotiationStatus.received) {
           throw StateError('Esta proposta não está aguardando sua resposta.');
         }
+        final invalid = invalidNegotiationReason(state, negotiation);
+        if (invalid != null) throw StateError(invalid);
+        if (negotiation.kind == TransferNegotiationKind.permanentTransfer) {
+          final constraint = purchaseConstraint(state, negotiation);
+          if (constraint != null) throw StateError(constraint);
+        } else if (negotiation.kind == TransferNegotiationKind.loan) {
+          final seller = state.clubs.firstWhere((club) => club.id == negotiation.fromClubId);
+          final buyer = state.clubs.firstWhere((club) => club.id == negotiation.toClubId);
+          final player = seller.squad.firstWhere((item) => item.id == negotiation.playerId);
+          final constraint = _loanConstraint(state, negotiation, seller, buyer, player);
+          if (constraint != null) throw StateError(constraint);
+        }
         return negotiation.copyWith(
           status: TransferNegotiationStatus.accepted,
-          nextActionDate: state.currentDate,
+          nextActionDate: state.currentDate.add(const Duration(days: responseValidityDays)),
           message: negotiation.kind == TransferNegotiationKind.loan
               ? 'Você aceitou as bases do empréstimo. Confirme a conclusão para liberar o atleta.'
               : 'Você aceitou as bases da proposta. Confirme a conclusão para efetivar o acordo.',
@@ -328,7 +564,7 @@ abstract final class MarketCareerEngine {
       state.copyWith(
         transferNegotiations: state.transferNegotiations
             .map(
-              (item) => item.id == negotiationId
+              (item) => item.id == negotiationId && item.status == TransferNegotiationStatus.accepted
                   ? item.copyWith(
                       status: TransferNegotiationStatus.completed,
                       message: switch (item.kind) {
@@ -395,6 +631,8 @@ abstract final class MarketCareerEngine {
         negotiation.status != TransferNegotiationStatus.accepted) {
       throw StateError('O empréstimo ainda não está pronto para conclusão.');
     }
+    final invalid = invalidNegotiationReason(state, negotiation);
+    if (invalid != null) throw StateError(invalid);
     final seller = state.clubs
         .where((club) => club.id == negotiation.fromClubId)
         .firstOrNull;
@@ -408,28 +646,28 @@ abstract final class MarketCareerEngine {
     if (seller == null || buyer == null || player == null || endDate == null) {
       throw StateError('Os dados do empréstimo não estão mais disponíveis.');
     }
-    if (player.loan != null || !player.availableForLoan) {
-      throw StateError('O jogador não está mais disponível para empréstimo.');
-    }
-    if (seller.squad.length <= TransferEngine.minimumSquadSize) {
-      throw StateError(
-        'Mantenha pelo menos ${TransferEngine.minimumSquadSize} jogadores no elenco.',
-      );
-    }
-    if (buyer.squad.length >= TransferEngine.maximumSquadSize) {
-      throw StateError('O clube de destino já atingiu o limite de elenco.');
-    }
-
+    final constraint = _loanConstraint(state, negotiation, seller, buyer, player);
+    if (constraint != null) throw StateError(constraint);
+    final fee = negotiation.fee;
     final moved = player.copyWith(
       clubId: buyer.id,
       listed: false,
       availableForLoan: false,
-      loan: PlayerLoan(parentClubId: seller.id, endsAt: endDate),
+      loan: PlayerLoan(parentClubId: seller.id, endsAt: endDate,
+          borrowerSalaryPercent: negotiation.borrowerSalaryPercent,
+          purchaseKind: negotiation.purchaseKind,
+          purchaseFee: negotiation.purchaseFee,
+          purchaseSalary: negotiation.purchaseKind == LoanPurchaseKind.none ? 0 : negotiation.salary,
+          negotiationId: negotiation.id),
     );
     final updatedSeller = seller.copyWith(
+      money: seller.money + fee,
+      transferBudget: seller.transferBudget + fee,
       squad: seller.squad.where((item) => item.id != player.id).toList(),
     );
     final updatedBuyer = buyer.copyWith(
+      money: buyer.money - fee,
+      transferBudget: buyer.transferBudget - fee - negotiation.mandatoryPurchaseFee,
       squad: [...buyer.squad.where((item) => item.id != player.id), moved],
     );
     final clubs = state.clubs
@@ -445,7 +683,27 @@ abstract final class MarketCareerEngine {
     } else if (buyer.id == state.userClubId && starters.length < 11) {
       starters = LineupEngine.autoSelect(updatedBuyer.squad, state.formation);
     }
-    return state.copyWith(clubs: clubs, starterIds: starters);
+    final finances = [...state.finances];
+    if (fee > 0 && (seller.id == state.userClubId || buyer.id == state.userClubId)) {
+      final selling = seller.id == state.userClubId;
+      finances.add(FinanceTransaction(
+        id: 'loan-fee-${negotiation.id}', season: state.season,
+        round: state.currentRound, createdAt: state.currentDate,
+        kind: selling ? FinanceKind.playerSale : FinanceKind.playerPurchase,
+        description: 'Taxa de empréstimo — ${player.displayName}',
+        amount: selling ? fee : -fee,
+      ));
+    }
+    final payments = [...state.transferInstallments];
+    if (negotiation.mandatoryPurchaseFee > 0) {
+      payments.add(TransferInstallmentPayment(
+        id: 'loan-purchase-${negotiation.id}', negotiationId: negotiation.id,
+        playerId: player.id, fromClubId: buyer.id, toClubId: seller.id,
+        amount: negotiation.mandatoryPurchaseFee, dueDate: endDate,
+      ));
+    }
+    return markCompleted(state.copyWith(clubs: clubs, starterIds: starters,
+        finances: finances, transferInstallments: payments), negotiation.id);
   }
 
   static MarketCareerAdvance advanceDay(CareerState state) {
@@ -488,17 +746,23 @@ abstract final class MarketCareerEngine {
     for (final negotiation in state.transferNegotiations) {
       var updated = negotiation;
       var changed = false;
-      if (negotiation.status == TransferNegotiationStatus.received &&
-          negotiation.nextActionDate.isBefore(state.currentDate)) {
+      final invalid = negotiation.status.isOpen
+          ? invalidNegotiationReason(state, negotiation) : null;
+      if (invalid != null) {
         updated = negotiation.copyWith(
           status: TransferNegotiationStatus.withdrawn,
-          message: 'A proposta expirou sem uma resposta do clube.',
+          message: invalid,
           nextActionDate: state.currentDate,
         );
         changed = true;
       } else if (negotiation.status == TransferNegotiationStatus.waiting &&
           !negotiation.nextActionDate.isAfter(state.currentDate)) {
         updated = _evaluateWaitingNegotiation(state, negotiation);
+        if (updated.status == TransferNegotiationStatus.accepted ||
+            updated.status == TransferNegotiationStatus.countered) {
+          updated = updated.copyWith(nextActionDate:
+              state.currentDate.add(const Duration(days: responseValidityDays)));
+        }
         changed = updated.status != negotiation.status ||
             updated.message != negotiation.message;
       }
@@ -663,7 +927,7 @@ abstract final class MarketCareerEngine {
   }
 
   static bool _hasOpenNegotiation(CareerState state, String playerId) =>
-      state.transferNegotiations.any(
+      state.preContractPlayerIds.contains(playerId) || state.transferNegotiations.any(
         (item) => item.playerId == playerId && item.status.isOpen,
       );
 
@@ -714,8 +978,8 @@ abstract final class MarketCareerEngine {
     String? excludingNegotiationId,
   }) => state.transferNegotiations.where((item) =>
       item.id != excludingNegotiationId && item.status.isOpen &&
-      item.kind == TransferNegotiationKind.permanentTransfer &&
-      item.toClubId == clubId).fold<int>(0, (total, item) => total + item.fee);
+      item.kind != TransferNegotiationKind.contractRenewal &&
+      item.toClubId == clubId).fold<int>(0, (total, item) => total + item.fee + item.mandatoryPurchaseFee);
 
   /// Dívidas existentes mais o valor integral de propostas abertas, sem
   /// antecipar receitas futuras nem contar a negociação sendo concluída duas vezes.
@@ -759,7 +1023,7 @@ abstract final class MarketCareerEngine {
         TransferNegotiationKind.permanentTransfer =>
           negotiation.fee + negotiation.signingBonus,
         TransferNegotiationKind.contractRenewal => negotiation.signingBonus,
-        TransferNegotiationKind.loan => 0,
+        TransferNegotiationKind.loan => negotiation.fee + negotiation.mandatoryPurchaseFee,
       };
 
   static void _addInstallmentPendingEvent(
@@ -876,31 +1140,16 @@ abstract final class MarketCareerEngine {
             message: 'Os dados do empréstimo não estão mais disponíveis.',
           );
         }
-        if (player.loan != null || !player.availableForLoan) {
-          return negotiation.copyWith(
-            status: TransferNegotiationStatus.rejected,
-            message: 'O jogador não está mais disponível para empréstimo.',
-          );
+        final constraint = _loanConstraint(state, negotiation, seller, buyer, player);
+        if (constraint != null) {
+          return negotiation.copyWith(status: TransferNegotiationStatus.rejected,
+              message: constraint);
         }
-        if (seller.squad.length <= TransferEngine.minimumSquadSize) {
-          return negotiation.copyWith(
-            status: TransferNegotiationStatus.rejected,
-            message:
-                'O clube não pode liberar o jogador sem ficar abaixo do elenco mínimo.',
-          );
-        }
-        if (buyer.squad.length >= TransferEngine.maximumSquadSize) {
-          return negotiation.copyWith(
-            status: TransferNegotiationStatus.rejected,
-            message: 'O clube interessado já atingiu o limite de elenco.',
-          );
-        }
-        if (negotiation.loanEndDate == null ||
-            !negotiation.loanEndDate!.isAfter(state.currentDate)) {
-          return negotiation.copyWith(
-            status: TransferNegotiationStatus.rejected,
-            message: 'O prazo do empréstimo não é mais válido.',
-          );
+        // A CPU não cede gratuitamente e ainda paga toda a remuneração.
+        if (seller.id != state.userClubId && negotiation.borrowerSalaryPercent < 50 &&
+            negotiation.fee < player.salary * 2) {
+          return negotiation.copyWith(status: TransferNegotiationStatus.rejected,
+              message: 'O clube exige ao menos 50% do salário ou uma taxa maior.');
         }
         return negotiation.copyWith(
           status: TransferNegotiationStatus.accepted,
@@ -929,12 +1178,11 @@ abstract final class MarketCareerEngine {
           );
         }
         final upfront = upfrontAmount(negotiation.fee, negotiation.installments);
-        if (availableCash(state, buyer.id, excludingNegotiationId: negotiation.id) <
-            negotiation.fee + negotiation.signingBonus) {
+        final constraint = purchaseConstraint(state, negotiation);
+        if (constraint != null) {
           return negotiation.copyWith(
             status: TransferNegotiationStatus.rejected,
-            message:
-                'Caixa insuficiente para o valor total da proposta e compromissos pendentes.',
+            message: constraint,
             clearCounterFee: true,
             clearCounterSalary: true,
           );
@@ -978,7 +1226,70 @@ abstract final class MarketCareerEngine {
     }
   }
 
+  static Player _purchasedLoanPlayer(Player player, DateTime date) => player.copyWith(
+    clearLoan: true, listed: false, availableForLoan: false,
+    contract: PlayerContract(salary: player.loan!.purchaseSalary,
+        endSeason: date.year + 2),
+  );
+
+  /// A opção é um direito, não uma dívida. Seu exercício é explícito e
+  /// exige caixa e verba livres; o atleta já ocupa uma vaga no receptor.
+  static CareerState exerciseLoanOption(CareerState state, String playerId) =>
+      _exerciseLoanOptionFor(state, state.userClubId, playerId);
+
+  static CareerState _exerciseLoanOptionFor(CareerState state, String borrowerId,
+      String playerId, {bool atMaturity = false}) {
+    final borrower = state.clubs.firstWhere((club) => club.id == borrowerId);
+    final player = borrower.squad.where((item) => item.id == playerId).firstOrNull;
+    final loan = player?.loan;
+    if (player == null || loan == null || !loan.hasPurchaseClause ||
+        loan.purchaseKind != LoanPurchaseKind.option ||
+        (loan.isDueOn(state.currentDate) && !atMaturity)) {
+      throw StateError('Opção de compra indisponível ou vencida.');
+    }
+    final parent = state.clubs.where((club) => club.id == loan.parentClubId).firstOrNull;
+    if (parent == null || parent.id == borrower.id ||
+        player.contract.endSeason < state.season) {
+      throw StateError('Vínculo contratual inválido.');
+    }
+    final fee = loan.purchaseFee;
+    final paymentId = 'loan-purchase-${loan.negotiationId}';
+    if (state.transferInstallments.any((item) => item.id == paymentId)) {
+      throw StateError('Esta cláusula já foi registrada.');
+    }
+    if (availableCash(state, borrower.id) < fee + loan.purchaseSalary ||
+        borrower.transferBudget - reservedTransferBudget(state, borrower.id) < fee) {
+      throw StateError('Caixa ou verba insuficiente para exercer a opção de compra.');
+    }
+    final converted = _purchasedLoanPlayer(player, state.currentDate);
+    final clubs = state.clubs.map((club) {
+      if (club.id == borrower.id) return club.copyWith(
+        money: club.money - fee, transferBudget: club.transferBudget - fee,
+        squad: club.squad.map((item) => item.id == playerId ? converted : item).toList(),
+      );
+      if (club.id == parent.id) return club.copyWith(
+        money: club.money + fee, transferBudget: club.transferBudget + fee,
+      );
+      return club;
+    }).toList();
+    return state.copyWith(clubs: clubs, transferInstallments: [
+      ...state.transferInstallments,
+      TransferInstallmentPayment(id: paymentId, negotiationId: loan.negotiationId,
+        playerId: playerId, fromClubId: borrower.id, toClubId: parent.id,
+        amount: fee, dueDate: state.currentDate, paid: true, paidAt: state.currentDate),
+    ], finances: [
+      ...state.finances,
+      if (borrower.id == state.userClubId || parent.id == state.userClubId)
+        FinanceTransaction(id: paymentId, season: state.currentDate.year, round: state.currentRound,
+          createdAt: state.currentDate,
+          kind: borrower.id == state.userClubId ? FinanceKind.playerPurchase : FinanceKind.playerSale,
+          description: 'Opção de compra — ${player.displayName}',
+          amount: borrower.id == state.userClubId ? -fee : fee),
+    ]);
+  }
+
   static MarketCareerAdvance _returnDueLoans(CareerState state) {
+    final originalClubs = state.clubs;
     var clubs = state.clubs;
     final events = <CareerEvent>[];
     var starters = state.starterIds;
@@ -1004,6 +1315,58 @@ abstract final class MarketCareerEngine {
             .firstOrNull;
         if (player == null || player.loan == null) continue;
         final parent = clubs[parentIndex];
+        // A obrigação já foi registrada como dívida na assinatura. Mesmo se
+        // o caixa não permitir liquidá-la na data, o vínculo é definitivo e a
+        // parcela continua pendente no financeiro até ser quitada.
+        if (loan.hasPurchaseClause && loan.purchaseKind == LoanPurchaseKind.obligation) {
+          final converted = _purchasedLoanPlayer(player, state.currentDate);
+          final updated = [...clubs];
+          updated[borrowerIndex] = borrower.copyWith(squad: borrower.squad
+              .map((item) => item.id == player.id ? converted : item).toList());
+          clubs = updated;
+          if (borrower.id == state.userClubId || parent.id == state.userClubId) {
+            events.add(CareerEvent(
+              id: 'loan-converted-${loan.negotiationId}', date: state.currentDate,
+              type: CareerEventType.info, title: 'Obrigação de compra concluída',
+              message: '${player.displayName} passou definitivamente ao ${borrower.name}. Confira a liquidação no financeiro.',
+              playerId: player.id, clubId: borrower.id, amount: loan.purchaseFee,
+              negotiationId: loan.negotiationId,
+            ));
+          }
+          continue;
+        }
+        // CPU decide no vencimento considerando a necessidade sem o atleta,
+        // preço e caixa livre.
+        if (loan.hasPurchaseClause && loan.purchaseKind == LoanPurchaseKind.option &&
+            borrower.id != state.userClubId && loan.purchaseFee <= player.marketValue) {
+          final working = state.copyWith(clubs: clubs);
+          final withoutPlayer = borrower.copyWith(squad: borrower.squad
+              .where((item) => item.id != player.id).toList());
+          final spendable = CpuFinancialEngine.spendableClub(withoutPlayer,
+            reservedCash: reservedCash(working, borrower.id),
+            reservedBudget: reservedTransferBudget(working, borrower.id));
+          final useful = CpuSquadNeedsEngine.assess(withoutPlayer).any((need) =>
+              need.matches(player) && CpuRecruitmentEngine.isUsefulUpgrade(player, need) &&
+              CpuFinancialEngine.canAfford(buyer: spendable, need: need,
+                player: player, fee: loan.purchaseFee, salary: loan.purchaseSalary));
+          if (useful) {
+            try {
+              state = _exerciseLoanOptionFor(working, borrower.id, player.id, atMaturity: true);
+              clubs = state.clubs;
+              if (parent.id == state.userClubId) {
+                events.add(CareerEvent(id: 'loan-converted-${loan.negotiationId}',
+                  date: state.currentDate, type: CareerEventType.info,
+                  title: 'Opção de compra exercida',
+                  message: '${borrower.name} comprou ${player.displayName} em definitivo.',
+                  playerId: player.id, clubId: borrower.id, amount: loan.purchaseFee,
+                  negotiationId: loan.negotiationId));
+              }
+              continue;
+            } on StateError {
+              // Se as condições não forem satisfeitas, o empréstimo termina.
+            }
+          }
+        }
         final returned = player.copyWith(
           clubId: parent.id,
           listed: false,
@@ -1044,7 +1407,7 @@ abstract final class MarketCareerEngine {
       }
     }
 
-    if (identical(clubs, state.clubs)) {
+    if (identical(clubs, originalClubs)) {
       return MarketCareerAdvance(state: state, events: const []);
     }
     final userClub =

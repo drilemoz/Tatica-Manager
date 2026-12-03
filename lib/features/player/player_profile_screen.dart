@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/state/game_controller.dart';
+import '../../app/state/transfer_controller.dart';
 import '../../app/widgets/common.dart';
 import '../../app/widgets/player_avatar.dart';
 import '../../core/theme/app_colors.dart';
@@ -351,6 +352,35 @@ class PlayerProfileScreen extends ConsumerWidget {
                   'Contrato até ${player.contract.endSeason} • expectativa atual: ${formatMoney(expected)}/mês',
                   style: TextStyle(color: AppColors.muted),
                 ),
+                if (player.loan != null) ...[
+                  const SizedBox(height: 6),
+                  Text('Folha do receptor: ${formatMoney(player.loan!.borrowerSalary(player.salary))}/mês • origem: ${formatMoney(player.loan!.parentSalary(player.salary))}/mês'),
+                  if (player.loan!.hasPurchaseClause) ...[
+                    const SizedBox(height: 6),
+                    Text('${player.loan!.purchaseKind.label}: ${formatMoney(player.loan!.purchaseFee)}'),
+                    Text('Salário definitivo: ${formatMoney(player.loan!.purchaseSalary)}/mês'),
+                    if (ownerClub.id == career.userClubId &&
+                        player.loan!.purchaseKind == LoanPurchaseKind.option &&
+                        !player.loan!.isDueOn(career.currentDate))
+                      FilledButton.tonal(
+                        onPressed: () async {
+                          final confirmed = await showDialog<bool>(context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Exercer opção de compra?'),
+                              content: Text('O clube pagará ${formatMoney(player.loan!.purchaseFee)} à vista e assumirá o salário integral acordado.'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+                                FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Comprar')),
+                              ],
+                            ));
+                          if (confirmed != true || !context.mounted) return;
+                          final result = await ref.read(transferControllerProvider).exerciseLoanOption(player.id);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+                        },
+                        child: const Text('Exercer opção de compra'),
+                      ),
+                  ],
+                ],
                 if (player.loan != null || player.listed || player.availableForLoan) ...[
                   const SizedBox(height: 6),
                   Text(

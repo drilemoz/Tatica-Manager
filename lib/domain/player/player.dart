@@ -7,16 +7,45 @@ enum PreferredFoot { right, left, both }
 
 enum PlayerAvailabilityStatus { available, injured, suspended, lowCondition }
 
+enum LoanPurchaseKind { none, option, obligation }
+
+extension LoanPurchaseKindX on LoanPurchaseKind {
+  String get label => switch (this) {
+    LoanPurchaseKind.none => 'Sem cláusula',
+    LoanPurchaseKind.option => 'Opção de compra',
+    LoanPurchaseKind.obligation => 'Obrigação de compra',
+  };
+}
+
 /// Vínculo temporário persistido no atleta enquanto ele está emprestado.
 /// O contrato continua pertencendo ao clube em [parentClubId].
 class PlayerLoan {
   const PlayerLoan({
     required this.parentClubId,
     required this.endsAt,
+    this.borrowerSalaryPercent = 100,
+    this.purchaseKind = LoanPurchaseKind.none,
+    this.purchaseFee = 0,
+    this.purchaseSalary = 0,
+    this.negotiationId = '',
   });
 
   final String parentClubId;
   final DateTime endsAt;
+  final int borrowerSalaryPercent;
+  final LoanPurchaseKind purchaseKind;
+  final int purchaseFee;
+  final int purchaseSalary;
+  final String negotiationId;
+
+  bool get hasPurchaseClause => purchaseKind != LoanPurchaseKind.none &&
+      purchaseFee > 0 && purchaseSalary > 0 && negotiationId.isNotEmpty;
+
+  /// Arredonda a parte do receptor para baixo; o clube de origem assume
+  /// exatamente o restante, sem alterar o salário do contrato.
+  int borrowerSalary(int salary) =>
+      salary * borrowerSalaryPercent.clamp(0, 100).toInt() ~/ 100;
+  int parentSalary(int salary) => salary - borrowerSalary(salary);
 
   bool isDueOn(DateTime date) {
     final due = DateTime(endsAt.year, endsAt.month, endsAt.day);
@@ -27,10 +56,25 @@ class PlayerLoan {
   Map<String, dynamic> toJson() => {
         'parentClubId': parentClubId,
         'endsAt': endsAt.toIso8601String(),
+        'borrowerSalaryPercent': borrowerSalaryPercent,
+        'purchaseKind': purchaseKind.name,
+        'purchaseFee': purchaseFee,
+        'purchaseSalary': purchaseSalary,
+        'negotiationId': negotiationId,
       };
 
   factory PlayerLoan.fromJson(Map<String, dynamic> json) => PlayerLoan(
         parentClubId: json['parentClubId'] as String? ?? '',
+        purchaseKind: LoanPurchaseKind.values.firstWhere(
+          (kind) => kind.name == json['purchaseKind'],
+          orElse: () => LoanPurchaseKind.none,
+        ),
+        purchaseFee: (json['purchaseFee'] as num?)?.toInt() ?? 0,
+        purchaseSalary: (json['purchaseSalary'] as num?)?.toInt() ?? 0,
+        negotiationId: json['negotiationId'] as String? ?? '',
+        borrowerSalaryPercent:
+            ((json['borrowerSalaryPercent'] as num?)?.toInt() ?? 100)
+                .clamp(0, 100).toInt(),
         endsAt: DateTime.tryParse(json['endsAt'] as String? ?? '') ??
             DateTime(2026, 12, 31),
       );
