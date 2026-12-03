@@ -172,7 +172,8 @@ abstract final class CpuRecruitmentEngine {
     for (final seller in clubs) {
       if (seller.id == buyer.id || seller.id == userClubId) continue;
       for (final player in seller.squad) {
-        if (excludedPlayerIds.contains(player.id) || !need.matches(player)) {
+        if (player.loan != null || excludedPlayerIds.contains(player.id) ||
+            !need.matches(player)) {
           continue;
         }
         final sale = CpuSellingEngine.assess(
@@ -249,6 +250,7 @@ abstract final class CpuRecruitmentEngine {
     Club buyer,
   ) =>
       candidateScore(target.player, need) +
+      (target.seller != null && target.player.listed ? 100 : 0) +
       CpuFinancialEngine.affordabilityScore(
         buyer: buyer,
         need: need,

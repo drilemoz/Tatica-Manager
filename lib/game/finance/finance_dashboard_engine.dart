@@ -1,4 +1,6 @@
 import '../../domain/finance/finance.dart';
+import '../../domain/transfer/market_career.dart';
+import 'finance_engine.dart';
 
 /// Agrega o livro-caixa persistido da carreira para as telas de Finanças.
 ///
@@ -50,12 +52,14 @@ class FinanceForecast {
     required this.monthsUsed,
     this.projectedIncome,
     this.projectedExpenses,
+    this.dueInstallments = 0,
   });
 
   /// Quantos meses fechados com lançamentos foram usados no cálculo.
   final int monthsUsed;
   final int? projectedIncome;
   final int? projectedExpenses;
+  final int dueInstallments;
 
   bool get hasData => projectedIncome != null && projectedExpenses != null;
   int? get projectedNet => hasData ? projectedIncome! - projectedExpenses! : null;
@@ -72,6 +76,10 @@ abstract final class FinanceDashboardEngine {
     required int currentBalance,
     required DateTime currentDate,
     int months = 6,
+    int? currentPayroll,
+    int? monthlyOperations,
+    List<TransferInstallmentPayment> installments = const [],
+    String? clubId,
   }) {
     final safeMonths = months.clamp(2, 12).toInt();
     final orderedMonths = <DateTime>[
@@ -131,7 +139,13 @@ abstract final class FinanceDashboardEngine {
       months: summaries,
       currentMonth: current,
       previousMonth: previous,
-      forecast: _forecast(summaries),
+      forecast: _forecast(
+        summaries, normalized, currentDate,
+        currentPayroll: currentPayroll,
+        monthlyOperations: monthlyOperations,
+        installments: installments,
+        clubId: clubId,
+      ),
     );
   }
 
@@ -172,28 +186,73 @@ abstract final class FinanceDashboardEngine {
         for (final category in FinanceCategory.values) category: 0,
       };
 
-  static FinanceForecast _forecast(List<FinanceMonthSummary> months) {
-    final completed = months
-        .take(months.length - 1)
-        .where((month) => month.hasTransactions)
-        .toList(growable: false);
-    if (completed.isEmpty) {
+  static FinanceForecast _forecast(
+    List<FinanceMonthSummary> months,
+    List<_DatedTransaction> transactions,
+    DateTime currentDate, {
+    int? currentPayroll,
+    int? monthlyOperations,
+    required List<TransferInstallmentPayment> installments,
+    String? clubId,
+  }) {
+    // Inclui meses vazios entre o primeiro registro e o último mês fechado.
+    // Não presume que a carreira existia antes do primeiro lançamento.
+    final completed = months.take(months.length - 1).toList();
+    final firstRecorded = completed.indexWhere((month) => month.hasTransactions);
+    if (firstRecorded < 0) {
       return const FinanceForecast(monthsUsed: 0);
     }
-    final sample = completed.length > 3
-        ? completed.sublist(completed.length - 3)
-        : completed;
-    final income =
-        (sample.fold<int>(0, (sum, month) => sum + month.income -
-            month.amountFor(FinanceCategory.prizes, income: true)) / sample.length)
-            .round();
-    final expenses =
-        (sample.fold<int>(0, (sum, month) => sum + month.expenses) / sample.length)
-            .round();
+    final start = firstRecorded > completed.length - 3
+        ? firstRecorded
+        : completed.length - 3;
+    final sample = completed.sublist(start < 0 ? 0 : start);
+    final beginning = sample.first.month;
+    final end = DateTime(currentDate.year, currentDate.month, 1);
+    var recurringIncome = 0;
+    var historicalWages = 0;
+    var historicalOperations = 0;
+    for (final item in transactions) {
+      if (item.date.isBefore(beginning) || !item.date.isBefore(end)) {
+        continue;
+      }
+      final entry = item.transaction;
+      if (entry.amount > 0 &&
+          (entry.kind.category == FinanceCategory.stadium ||
+           entry.kind.category == FinanceCategory.commercial) &&
+          entry.kind != FinanceKind.stadiumInvestment) {
+        recurringIncome += entry.amount;
+      } else if (entry.amount < 0 && entry.kind == FinanceKind.wages) {
+        historicalWages -= entry.amount;
+      } else if (entry.amount < 0 && entry.kind == FinanceKind.operations) {
+        historicalOperations -= entry.amount;
+      }
+    }
+    // Horizonte móvel de 30 dias, com vencidos ainda não liquidados.
+    final horizon = DateTime(currentDate.year, currentDate.month, currentDate.day + 30);
+    final due = clubId == null ? 0 :
+        TransferInstallmentPayment.uniquePayments(installments).where((payment) =>
+        payment.isValid && !payment.paid && payment.fromClubId == clubId &&
+        !DateTime(payment.dueDate.year, payment.dueDate.month, payment.dueDate.day)
+            .isAfter(horizon)).fold<int>(0, (sum, payment) => sum + payment.amount);
+    int nextThirtyDays(int monthly) {
+      var total = 0;
+      for (var offset = 0; offset < 30; offset++) {
+        final date = DateTime(currentDate.year, currentDate.month,
+            currentDate.day + offset);
+        total += FinanceEngine.dailyWageCost(monthly, date);
+      }
+      return total;
+    }
     return FinanceForecast(
       monthsUsed: sample.length,
-      projectedIncome: income,
-      projectedExpenses: expenses,
+      projectedIncome: (recurringIncome / sample.length).round(),
+      projectedExpenses: (currentPayroll == null
+              ? (historicalWages / sample.length).round()
+              : nextThirtyDays(currentPayroll)) +
+          (monthlyOperations == null
+              ? (historicalOperations / sample.length).round()
+              : nextThirtyDays(monthlyOperations)) + due,
+      dueInstallments: due,
     );
   }
 }

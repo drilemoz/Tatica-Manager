@@ -13,6 +13,7 @@ import '../../domain/season/career_state.dart';
 import '../../game/finance/club_administration_engine.dart';
 import '../../game/finance/finance_dashboard_engine.dart';
 import '../../game/finance/sponsorship_engine.dart';
+import '../../game/stadium/stadium_engine.dart';
 import '../../game/transfer/market_career_engine.dart';
 import '../contracts/contracts_screen.dart';
 import '../market/market_screen.dart';
@@ -42,6 +43,10 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
       currentBalance: club.money,
       currentDate: career.currentDate,
       months: _historyMonths,
+      currentPayroll: club.payroll,
+      monthlyOperations: StadiumEngine.operatingCost(club.stadium),
+      installments: career.transferInstallments,
+      clubId: club.id,
     );
     final seasonTransactions = career.finances
         .where((transaction) => transaction.season == career.season)
@@ -978,7 +983,7 @@ class _FinanceMoreCard extends StatelessWidget {
         : AppColors.green;
     final text = projected == null
         ? 'Previsão será exibida quando houver meses fechados com lançamentos.'
-        : 'Previsão do próximo mês: ${projected >= 0 ? '+' : ''}${compactMoney(projected)}.';
+        : 'Estimativa para 30 dias: ${projected >= 0 ? '+' : ''}${compactMoney(projected)}.';
     return SectionCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../domain/club/club.dart';
 import '../../domain/finance/sponsorship.dart';
 
@@ -20,10 +22,19 @@ abstract final class SponsorshipEngine {
     Club club, {
     required int season,
   }) {
-    final persisted = club.sponsorships
-        .where((contract) => contract.isActiveIn(season))
-        .toList(growable: false);
-    return persisted;
+    // A categoria comercial é exclusiva: saves legados com duplicatas
+    // não podem receber duas cotas pela mesma exposição.
+    final active = <SponsorshipType, SponsorshipContract>{};
+    for (final contract in club.sponsorships) {
+      if (!contract.isActiveIn(season) || contract.annualValue < 0) {
+        continue;
+      }
+      final previous = active[contract.type];
+      if (previous == null || contract.startSeason > previous.startSeason) {
+        active[contract.type] = contract;
+      }
+    }
+    return active.values.toList(growable: false);
   }
 
   static List<SponsorshipContract> defaultContracts(
@@ -64,32 +75,40 @@ abstract final class SponsorshipEngine {
     ];
   }
 
+  /// Parcela inteira sem acumular erros de arredondamento na temporada.
+  static int roundShare(int annualValue, int round, int roundsPerSeason) {
+    if (annualValue <= 0 || roundsPerSeason <= 0 ||
+        round < 1 || round > roundsPerSeason) {
+      return 0;
+    }
+    return annualValue * round ~/ roundsPerSeason -
+        annualValue * (round - 1) ~/ roundsPerSeason;
+  }
+
   static List<SponsorshipRoundRevenue> settleRound({
     required Club club,
     required int season,
     required int tablePosition,
+    int round = 1,
     int roundsPerSeason = 38,
   }) {
-    final topFour = tablePosition <= 4;
-    final topHalf = tablePosition <= 10;
-    return contractsFor(club, season: season)
-        .map((contract) {
-          final base = contract.valueForRound(roundsPerSeason: roundsPerSeason);
-          final bonus = contract.performanceBonus <= 0
-              ? 0
-              : ((contract.performanceBonus / roundsPerSeason) *
-                      (topFour
-                          ? 1.0
-                          : topHalf
-                              ? .45
-                              : 0.0))
-                  .round();
-          return SponsorshipRoundRevenue(
-            contract: contract,
-            baseValue: base,
-            bonusValue: bonus,
-          );
-        })
-        .toList(growable: false);
+    final bonusRate = tablePosition >= 1 && tablePosition <= 4
+        ? 100
+        : tablePosition >= 5 && tablePosition <= 10
+            ? 45
+            : 0;
+    return contractsFor(club, season: season).map((contract) {
+      final base = roundShare(contract.annualValue, round, roundsPerSeason);
+      final bonus = min(
+        roundShare(contract.performanceBonus, round, roundsPerSeason),
+        roundShare(contract.performanceBonus * bonusRate ~/ 100,
+            round, roundsPerSeason),
+      );
+      return SponsorshipRoundRevenue(
+        contract: contract,
+        baseValue: base,
+        bonusValue: bonus,
+      );
+    }).toList(growable: false);
   }
 }

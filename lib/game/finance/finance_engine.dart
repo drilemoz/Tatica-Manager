@@ -89,8 +89,8 @@ abstract final class FinanceEngine {
     }).toList(growable: false);
     return FixtureFinanceResult(clubs: updated, transactions: transactions);
   }
-  /// Distribui a folha mensal pelos dias reais do mês. Com folha constante,
-  /// a soma das parcelas inteiras é exatamente a folha mensal.
+  /// Distribui um custo mensal pelos dias reais do mês. Com valor constante,
+  /// a soma das parcelas inteiras é exatamente o custo mensal.
   static int dailyWageCost(int monthlyPayroll, DateTime date) {
     final days = DateTime(date.year, date.month + 1, 0).day;
     final payroll = max(0, monthlyPayroll);
@@ -105,8 +105,9 @@ abstract final class FinanceEngine {
     final transactions = [...state.finances];
     final clubs = state.clubs.map((club) {
       final cost = dailyWageCost(club.payroll, date);
-      if (cost == 0) return club;
-      if (club.id == state.userClubId) {
+      final operations = dailyWageCost(StadiumEngine.operatingCost(club.stadium), date);
+      if (cost == 0 && operations == 0) return club;
+      if (club.id == state.userClubId && cost > 0) {
         transactions.add(FinanceTransaction(
           id: 'wages-${club.id}-$dateKey',
           season: state.season,
@@ -117,7 +118,18 @@ abstract final class FinanceEngine {
           createdAt: date,
         ));
       }
-      return club.copyWith(money: club.money - cost);
+      if (club.id == state.userClubId && operations > 0) {
+        transactions.add(FinanceTransaction(
+          id: 'operations-${club.id}-$dateKey',
+          season: state.season,
+          round: state.currentRound,
+          kind: FinanceKind.operations,
+          description: 'Operações — competência diária',
+          amount: -operations,
+          createdAt: date,
+        ));
+      }
+      return club.copyWith(money: club.money - cost - operations);
     }).toList(growable: false);
     return state.copyWith(clubs: clubs, finances: transactions);
   }
@@ -218,6 +230,7 @@ abstract final class FinanceEngine {
       club: club,
       season: season,
       tablePosition: tablePosition,
+      round: round,
       roundsPerSeason: roundsPerSeason,
     );
     for (final revenue in sponsorships) {
@@ -264,15 +277,23 @@ abstract final class FinanceEngine {
         stadium.advertising,
         FinanceKind.stadiumAdvertising,
       );
+      if (stadium.parking > 0) {
+        add(
+          'parking',
+          'Estacionamento — ${fixture.id}',
+          stadium.parking,
+          FinanceKind.stadiumParking,
+        );
+      }
+      if (stadium.museum > 0) {
+        add(
+          'museum',
+          'Museu do clube — ${fixture.id}',
+          stadium.museum,
+          FinanceKind.stadiumMuseum,
+        );
+      }
     }
-
-    final operations = -StadiumEngine.operatingCost(club.stadium);
-    add(
-      'ops',
-      'Custos operacionais da rodada',
-      operations,
-      FinanceKind.operations,
-    );
 
     return FinanceRoundResult(
       club: club.copyWith(money: balance, transferBudget: max(0, budget)),
@@ -346,6 +367,22 @@ abstract final class FinanceEngine {
       stadium.advertising,
       FinanceKind.stadiumAdvertising,
     );
+    if (stadium.parking > 0) {
+      add(
+        'parking',
+        'Estacionamento — ${fixture.id}',
+        stadium.parking,
+        FinanceKind.stadiumParking,
+      );
+    }
+    if (stadium.museum > 0) {
+      add(
+        'museum',
+        'Museu do clube — ${fixture.id}',
+        stadium.museum,
+        FinanceKind.stadiumMuseum,
+      );
+    }
 
     return FinanceRoundResult(
       club: club.copyWith(money: balance),

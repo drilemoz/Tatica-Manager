@@ -129,7 +129,7 @@ void main() {
     expect(kinds, contains(FinanceKind.stadiumAdvertising));
     expect(kinds, contains(FinanceKind.tvRights));
     expect(kinds, isNot(contains(FinanceKind.wages)));
-    expect(kinds, contains(FinanceKind.operations));
+    expect(kinds, isNot(contains(FinanceKind.operations)));
     expect(result.club.money, isNot(club.money));
   });
 
@@ -193,6 +193,33 @@ void main() {
     expect(contracts.single.negotiable, isTrue);
     expect(revenue.single.baseValue, greaterThan(0));
     expect(revenue.single.bonusValue, greaterThan(0));
+  });
+
+  test('patrocínio sem duplicação e com cotas exatas na temporada', () {
+    final career = CareerFactory.create(
+      careerId: 'sponsor-round-shares', careerName: 'Teste',
+      manager: const ManagerProfile(displayName: 'Teste'),
+      userClubId: clubSeeds.first.id, seed: 20260825,
+    );
+    final contract = SponsorshipContract(
+      id: 'master', sponsorName: 'Master', type: SponsorshipType.main,
+      annualValue: 1000003, startSeason: career.season,
+      endSeason: career.season + 1, performanceBonus: 100007,
+    );
+    final club = career.userClub.copyWith(sponsorships: [contract, contract]);
+    var base = 0;
+    var bonus = 0;
+    for (var round = 1; round <= 38; round++) {
+      final revenue = SponsorshipEngine.settleRound(club: club,
+          season: career.season, tablePosition: 1, round: round).single;
+      base += revenue.baseValue;
+      bonus += revenue.bonusValue;
+    }
+    expect(base, contract.annualValue);
+    expect(bonus, contract.performanceBonus);
+    expect(SponsorshipEngine.settleRound(club: club, season: career.season,
+        tablePosition: 0).single.bonusValue, 0);
+    expect(SponsorshipEngine.roundShare(1000003, 39, 38), 0);
   });
 
   test('receita comercial do estádio cresce com infraestrutura', () {

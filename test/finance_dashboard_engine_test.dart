@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tatica_manager/domain/finance/finance.dart';
+import 'package:tatica_manager/domain/transfer/market_career.dart';
 import 'package:tatica_manager/game/finance/finance_dashboard_engine.dart';
 
 void main() {
@@ -70,6 +71,41 @@ void main() {
     expect(dashboard.forecast.projectedIncome, 100);
     expect(dashboard.forecast.projectedExpenses, 50);
     expect(dashboard.forecast.projectedNet, 50);
+  });
+
+  test('projeção separa eventos extraordinários e parcelas futuras', () {
+    TransferInstallmentPayment payment(String id, DateTime date,
+        {String from = 'club', bool paid = false}) => TransferInstallmentPayment(
+          id: id, negotiationId: 'neg', playerId: 'player',
+          fromClubId: from, toClubId: 'seller', amount: 100,
+          dueDate: date, paid: paid,
+        );
+    final dashboard = FinanceDashboardEngine.build(
+      currentBalance: 10000, currentDate: DateTime(2031, 4, 1), months: 4,
+      currentPayroll: 300, monthlyOperations: 60, clubId: 'club',
+      installments: [
+        payment('late', DateTime(2031, 3, 25)),
+        payment('due', DateTime(2031, 4, 15)),
+        payment('later', DateTime(2031, 5, 5)),
+        payment('paid', DateTime(2031, 4, 12), paid: true),
+        payment('other', DateTime(2031, 4, 12), from: 'other'),
+      ],
+      transactions: [
+        transaction(id: 'tv', kind: FinanceKind.tvRights, amount: 900,
+            date: DateTime(2031, 1, 1)),
+        transaction(id: 'sale', kind: FinanceKind.playerSale, amount: 3000,
+            date: DateTime(2031, 3, 1)),
+        transaction(id: 'works', kind: FinanceKind.stadiumInvestment, amount: -2000,
+            date: DateTime(2031, 3, 1)),
+      ],
+    );
+    expect(dashboard.previousMonth.income, 3000);
+    expect(dashboard.previousMonth.expenses, 2000);
+    expect(dashboard.forecast.monthsUsed, 3);
+    expect(dashboard.forecast.projectedIncome, 300);
+    expect(dashboard.forecast.dueInstallments, 200);
+    expect(dashboard.forecast.projectedExpenses, 560);
+    expect(dashboard.forecast.projectedNet, -260);
   });
 
   test('data futura legada é limitada ao calendário da carreira no painel', () {

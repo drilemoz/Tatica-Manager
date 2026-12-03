@@ -16,6 +16,7 @@ import '../../game/career/board_objective_engine.dart';
 import '../../game/competition/competition_simulation_engine.dart';
 import '../../game/competition/competition_state_engine.dart';
 import '../../game/finance/finance_engine.dart';
+import '../../game/finance/club_administration_engine.dart';
 import '../../game/transfer/market_career_engine.dart';
 import '../../game/league/live_round_simulator.dart';
 import '../../game/lineup/lineup_engine.dart';
@@ -622,8 +623,11 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
       throughDate: career.currentDate,
       protectUserFixtures: true,
     );
-    final withBoard = sameDayResolved.copyWith(
-      boardObjective: BoardObjectiveEngine.evaluate(sameDayResolved),
+    final reconciled = MarketCareerEngine.reconcileTransferBudgets(
+      ClubAdministrationEngine.reconcileBudgets(sameDayResolved),
+    );
+    final withBoard = reconciled.copyWith(
+      boardObjective: BoardObjectiveEngine.evaluate(reconciled),
     );
     final next = InboxEngine.appendEvents(
       withBoard,

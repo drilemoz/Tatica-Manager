@@ -368,6 +368,9 @@ abstract final class MarketCareerEngine {
     final payments = <TransferInstallmentPayment>[];
     for (var index = 1; index < count; index++) {
       final amount = base + (index < remainder ? 1 : 0);
+      if (amount <= 0) {
+        continue;
+      }
       payments.add(
         TransferInstallmentPayment(
           id: 'installment-${negotiation.id}-$index',
@@ -532,9 +535,20 @@ abstract final class MarketCareerEngine {
   }
 
   static MarketCareerAdvance _settleDueInstallments(CareerState state) {
-    final due = state.transferInstallments
-        .where((item) => !item.paid && !item.dueDate.isAfter(state.currentDate))
-        .toList(growable: false);
+    final unique = TransferInstallmentPayment.uniquePayments(
+      state.transferInstallments,
+    );
+    if (unique.length != state.transferInstallments.length) {
+      state = state.copyWith(transferInstallments: unique);
+    }
+    final due = unique
+        .where((item) => item.isValid && !item.paid &&
+            !item.dueDate.isAfter(state.currentDate))
+        .toList()
+      ..sort((a, b) {
+        final date = a.dueDate.compareTo(b.dueDate);
+        return date != 0 ? date : a.id.compareTo(b.id);
+      });
     if (due.isEmpty) {
       return MarketCareerAdvance(state: state, events: const []);
     }
@@ -587,7 +601,7 @@ abstract final class MarketCareerEngine {
         finances.add(
           FinanceTransaction(
             id: '${payment.id}-${state.currentDate.millisecondsSinceEpoch}',
-            season: state.season,
+            season: state.currentDate.year,
             round: state.currentRound,
             kind: FinanceKind.playerPurchase,
             description: 'Parcela de transferência',
@@ -599,7 +613,7 @@ abstract final class MarketCareerEngine {
         finances.add(
           FinanceTransaction(
             id: '${payment.id}-${state.currentDate.millisecondsSinceEpoch}',
-            season: state.season,
+            season: state.currentDate.year,
             round: state.currentRound,
             kind: FinanceKind.playerSale,
             description: 'Parcela da venda de jogador',
@@ -710,8 +724,8 @@ abstract final class MarketCareerEngine {
     String clubId, {
     String? excludingNegotiationId,
   }) =>
-      state.transferInstallments
-          .where((item) => !item.paid && item.fromClubId == clubId)
+      TransferInstallmentPayment.uniquePayments(state.transferInstallments)
+          .where((item) => item.isValid && !item.paid && item.fromClubId == clubId)
           .fold<int>(0, (total, item) => total + item.amount) +
       state.transferNegotiations
           .where((item) => item.id != excludingNegotiationId &&

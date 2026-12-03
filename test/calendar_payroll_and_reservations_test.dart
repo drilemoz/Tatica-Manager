@@ -6,6 +6,7 @@ import 'package:tatica_manager/domain/season/career_state.dart';
 import 'package:tatica_manager/domain/transfer/market_career.dart';
 import 'package:tatica_manager/game/career/career_factory.dart';
 import 'package:tatica_manager/game/finance/finance_engine.dart';
+import 'package:tatica_manager/game/stadium/stadium_engine.dart';
 import 'package:tatica_manager/game/season/calendar_engine.dart';
 import 'package:tatica_manager/game/transfer/market_career_engine.dart';
 
@@ -35,11 +36,17 @@ void main() {
     final after = CareerCalendarEngine.advanceDay(before);
     for (final club in before.clubs) {
       final updated = after.clubs.firstWhere((item) => item.id == club.id);
-      expect(updated.money, club.money - FinanceEngine.dailyWageCost(club.payroll, before.currentDate));
+      expect(updated.money, club.money - FinanceEngine.dailyWageCost(club.payroll, before.currentDate) -
+          FinanceEngine.dailyWageCost(StadiumEngine.operatingCost(club.stadium), before.currentDate));
     }
     final wages = after.finances.where((item) => item.kind == FinanceKind.wages).toList();
     expect(wages, hasLength(1));
     expect(wages.single.createdAt, before.currentDate);
+    final operations = after.finances.where((item) => item.kind == FinanceKind.operations);
+    expect(operations.single.createdAt, before.currentDate);
+    expect(operations.single.amount, -FinanceEngine.dailyWageCost(
+      StadiumEngine.operatingCost(before.userClub.stadium), before.currentDate,
+    ));
     final restored = CareerState.fromJson(after.toJson());
     final following = CareerCalendarEngine.advanceDay(restored);
     final history = following.finances.where((item) => item.kind == FinanceKind.wages).toList();

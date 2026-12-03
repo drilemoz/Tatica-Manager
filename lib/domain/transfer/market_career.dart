@@ -274,6 +274,24 @@ class TransferInstallmentPayment {
   final bool paid;
   final DateTime? paidAt;
 
+  bool get isValid => id.isNotEmpty && fromClubId.isNotEmpty &&
+      amount > 0 && fromClubId != toClubId;
+
+  /// Um identificador representa uma única dívida. Um registro já pago
+  /// prevalece sobre cópias pendentes; nunca reabre uma dívida liquidada.
+  static List<TransferInstallmentPayment> uniquePayments(
+    Iterable<TransferInstallmentPayment> payments,
+  ) {
+    final unique = <String, TransferInstallmentPayment>{};
+    for (final payment in payments) {
+      final previous = unique[payment.id];
+      if (previous == null || (!previous.paid && payment.paid)) {
+        unique[payment.id] = payment;
+      }
+    }
+    return unique.values.toList(growable: false);
+  }
+
   TransferInstallmentPayment copyWith({
     bool? paid,
     DateTime? paidAt,

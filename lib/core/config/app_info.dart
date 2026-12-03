@@ -7,36 +7,36 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.158';
+  static const String version = '0.1.1.164';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
     ReleaseNote(
-      version: '0.1.1.158',
-      title: 'Correções do CI e proteção de caixa',
+      version: '0.1.1.164',
+      title: 'Validação integrada da economia',
       changes: [
-        'Correção dos dois lints do workflow 108.',
-        'Renovações da CPU preservam três folhas mensais e respeitam empréstimos.',
-        'Verbas de transferências de todos os clubes reconciliadas diariamente.',
+        'Parcelas da virada do ano usam o exercício correto.',
+        'Conciliação de orçamentos após partidas e viradas de temporada.',
+        'Teste integrado de duas temporadas e fechamento do último jogo CPU.',
       ],
     ),
     ReleaseNote(
-      version: '0.1.1.157',
-      title: 'Base opcional e otimização',
+      version: '0.1.1.163',
+      title: 'Auditoria das parcelas',
       changes: [
-        'Importação opcional do banco comunitário Brasileirão 2026.',
-        'Músicas e locuções compactadas; arte de interface otimizada.',
-        'Limites departamentais reconciliados com o caixa livre no avanço diário.',
+        'Evita liquidação duplicada de parcelas de transferências.',
+        'Prioriza vencimentos antigos e ignora cobranças inválidas.',
+        'Alinha reservas e previsão de caixa com as dívidas únicas.',
       ],
     ),
     ReleaseNote(
-      version: '0.1.1.156',
-      title: 'Premiações e receitas da liga',
+      version: '0.1.1.162',
+      title: 'Patrocínios e previsão de caixa',
       changes: [
-        'Premiação simulada por classificação final da Série A para todos os clubes.',
-        'Cotas de TV variáveis por torcida e desempenho.',
-        'Alertas de caixa comprometido e previsão sem premiações extraordinárias.',
+        'Cotas anuais de patrocínio sem perdas de arredondamento e sem duplicação por categoria.',
+        'Projeção de 30 dias considera custos atuais e parcelas pendentes.',
+        'Receitas extraordinárias ficam fora da média recorrente.',
       ],
     ),
   ];

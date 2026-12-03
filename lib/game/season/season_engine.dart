@@ -10,6 +10,7 @@ import '../../domain/player/player.dart';
 import '../../domain/season/career_event.dart';
 import '../../domain/season/career_state.dart';
 import '../../domain/season/competition_state.dart';
+import '../../domain/transfer/market_career.dart';
 import '../contract/contract_engine.dart';
 import '../contract/contract_lifecycle_engine.dart';
 import '../competition/competition_calendar_engine.dart';
@@ -227,8 +228,11 @@ abstract final class SeasonEngine {
     final initialized = ClubAdministrationEngine.ensureInitialized(
       InboxEngine.appendEvents(next, [...offseasonEvents, ...newSeasonEvents, seasonStarted]),
     );
-    return initialized.copyWith(
-      boardObjective: BoardObjectiveEngine.create(initialized),
+    final reconciled = MarketCareerEngine.reconcileTransferBudgets(
+      ClubAdministrationEngine.reconcileBudgets(initialized),
+    );
+    return reconciled.copyWith(
+      boardObjective: BoardObjectiveEngine.create(reconciled),
     );
   }
 
@@ -329,8 +333,9 @@ abstract final class SeasonEngine {
         club = club.copyWith(squad: [...club.squad, emergency]);
         emergencyCount++;
       }
-      final unpaid = state.transferInstallments.where((item) =>
-          !item.paid && item.fromClubId == club.id)
+      final unpaid = TransferInstallmentPayment.uniquePayments(
+          state.transferInstallments).where((item) =>
+          item.isValid && !item.paid && item.fromClubId == club.id)
           .fold<int>(0, (sum, item) => sum + item.amount);
       club = club.copyWith(transferBudget: min(club.transferBudget,
           max(0, club.money - unpaid)));

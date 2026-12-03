@@ -64,6 +64,9 @@ abstract final class TransferEngine {
     bool requireSellerMinimum = true,
     int? upfrontFee,
   }) {
+    if (seller?.id == buyer.id) {
+      return const TransferDecision(false, 'O comprador e o vendedor são o mesmo clube.');
+    }
     if (player.loan != null) {
       return const TransferDecision(
         false,

@@ -187,7 +187,7 @@ class StadiumMaintenancePanel extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text('Custo operacional', style: _smallMuted),
+                    const Text('Custo operacional mensal', style: _smallMuted),
                     Text(
                       compactMoney(monthlyCost),
                       style: const TextStyle(

@@ -765,7 +765,7 @@ class FinanceForecastCard extends StatelessWidget {
         children: [
           const DashboardSectionHeader(
             title: 'Previsão financeira',
-            subtitle: 'Estimativa baseada somente no histórico registrado',
+            subtitle: 'Receitas recorrentes, custos atuais e parcelas a pagar',
           ),
           const SizedBox(height: 13),
           if (!forecast.hasData)
@@ -786,7 +786,7 @@ class FinanceForecastCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'PRÓXIMO MÊS',
+                        'PRÓXIMOS 30 DIAS',
                         style: TextStyle(
                           color: AppColors.muted,
                           fontSize: 10,
@@ -817,18 +817,24 @@ class FinanceForecastCard extends StatelessWidget {
             _ForecastLine(
               icon: Icons.analytics_outlined,
               label: 'Base da estimativa',
-              text: 'Média dos últimos ${forecast.monthsUsed} mês(es) fechados.',
+              text: 'Receitas dos últimos ${forecast.monthsUsed} mês(es) fechados. Sem vendas ou prêmios.',
             ),
             _ForecastLine(
               icon: Icons.arrow_upward_rounded,
-              label: 'Receita média',
+              label: 'Receita recorrente média',
               text: compactMoney(forecast.projectedIncome!),
               positive: true,
             ),
             _ForecastLine(
               icon: Icons.arrow_downward_rounded,
-              label: 'Despesa média',
+              label: 'Despesa prevista',
               text: compactMoney(forecast.projectedExpenses!),
+              positive: false,
+            ),
+            _ForecastLine(
+              icon: Icons.receipt_long_outlined,
+              label: 'Parcelas vencidas e a vencer (incluídas)',
+              text: compactMoney(forecast.dueInstallments),
               positive: false,
             ),
           ],

@@ -5,6 +5,8 @@ enum FinanceKind {
   retail,
   food,
   stadiumAdvertising,
+  stadiumParking,
+  stadiumMuseum,
   tvRights,
   sponsorship,
   prizeMoney,
@@ -35,6 +37,8 @@ extension FinanceKindX on FinanceKind {
         FinanceKind.retail => 'Lojas do estádio',
         FinanceKind.food => 'Alimentação',
         FinanceKind.stadiumAdvertising => 'Publicidade do estádio',
+        FinanceKind.stadiumParking => 'Estacionamento',
+        FinanceKind.stadiumMuseum => 'Museu do clube',
         FinanceKind.tvRights => 'Direitos de transmissão',
         FinanceKind.sponsorship => 'Patrocínios',
         FinanceKind.prizeMoney => 'Premiações',
@@ -54,6 +58,8 @@ extension FinanceKindX on FinanceKind {
         FinanceKind.retail ||
         FinanceKind.food ||
         FinanceKind.stadiumAdvertising ||
+        FinanceKind.stadiumParking ||
+        FinanceKind.stadiumMuseum ||
         FinanceKind.stadiumInvestment =>
           FinanceCategory.stadium,
         FinanceKind.tvRights || FinanceKind.sponsorship =>

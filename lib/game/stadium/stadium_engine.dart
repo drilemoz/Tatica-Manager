@@ -84,7 +84,15 @@ abstract final class StadiumEngine {
     final price = ticketPrice ?? club.stadium.ticketPrice;
     final referencePrice = 34 + club.reputation * .46;
     final ratio = referencePrice <= 0 ? 1.0 : price / referencePrice;
-    return (1.14 - (ratio - .72) * .48).clamp(.52, 1.14).toDouble();
+    // A antiga demanda mínima de 52% tornava o ingresso máximo uma
+    // fonte de receita artificial: acima desse limiar a demanda deve cair.
+    const floor = .52;
+    const threshold = .72 + (1.14 - floor) / .48;
+    if (ratio > threshold) {
+      final relative = threshold / ratio;
+      return floor * relative * relative;
+    }
+    return (1.14 - (ratio - .72) * .48).clamp(floor, 1.14).toDouble();
   }
 
   static int attendanceFor({
@@ -167,6 +175,7 @@ abstract final class StadiumEngine {
   }) =>
       settleMatchday(club: club, tablePosition: tablePosition).commercial;
 
+  /// Custo fixo mensal, cobrado proporcionalmente aos dias do calendário.
   static int operatingCost(Stadium stadium) =>
       150000 + stadium.capacity * 5 + stadium.commercialLevel * 12000;
 

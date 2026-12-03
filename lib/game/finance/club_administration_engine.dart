@@ -468,7 +468,9 @@ abstract final class ClubAdministrationEngine {
     if (!state.managerEmployed) return state;
     final plan = state.clubAdministration.budgetPlan;
     if (!plan.isConfigured || plan.clubId != state.userClubId ||
-        plan.season != state.season) return state;
+        plan.season != state.season) {
+      return state;
+    }
     final club = state.userClub;
     final free = max(0, MarketCareerEngine.availableCash(state, club.id));
     final reserved = MarketCareerEngine.reservedTransferBudget(state, club.id);
@@ -562,13 +564,7 @@ abstract final class ClubAdministrationEngine {
       SponsorshipType.sleeve => 'Energia Viva',
       SponsorshipType.commercial => 'Mercado Central',
     };
-    final objective = switch (type) {
-      SponsorshipType.main => 'Terminar a temporada entre os oito primeiros.',
-      SponsorshipType.kit => 'Manter exposição do uniforme durante toda a temporada.',
-      SponsorshipType.stadium => 'Utilizar os naming rights em jogos como mandante.',
-      SponsorshipType.sleeve => 'Alcançar ao menos 70% de ocupação média.',
-      SponsorshipType.commercial => 'Fortalecer as ações comerciais do clube.',
-    };
+    const objective = 'Bônus por posição na tabela a cada rodada da liga.';
     return SponsorshipProposal(
       id: '${club.id}-${state.season}-${type.name}',
       sponsorName: sponsorName,
@@ -578,7 +574,7 @@ abstract final class ClubAdministrationEngine {
       performanceBonus: (base * .18).round(),
       objective: objective,
       conditions:
-          'Receita dividida pelas ${state.totalUserRounds} rodadas; bônus depende do objetivo esportivo/comercial.',
+          'Receita dividida pelas ${state.totalUserRounds} rodadas; bônus integral da parcela no G4, 45% do 5º ao 10º e zero nas demais posições.',
       offeredAt: state.currentDate,
       expiresAt: state.currentDate.add(const Duration(days: 21)),
     );

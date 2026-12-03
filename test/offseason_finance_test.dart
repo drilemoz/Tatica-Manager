@@ -8,6 +8,7 @@ import 'package:tatica_manager/domain/season/career_state.dart';
 import 'package:tatica_manager/domain/transfer/market_career.dart';
 import 'package:tatica_manager/game/career/career_factory.dart';
 import 'package:tatica_manager/game/finance/finance_engine.dart';
+import 'package:tatica_manager/game/stadium/stadium_engine.dart';
 import 'package:tatica_manager/game/league/league_engine.dart';
 import 'package:tatica_manager/game/season/season_engine.dart';
 import 'package:tatica_manager/game/transfer/market_career_engine.dart';
@@ -43,7 +44,7 @@ void main() {
     final payment = TransferInstallmentPayment(
       id: 'offseason-payment', negotiationId: 'previous',
       playerId: cpu.squad.first.id, fromClubId: user.id,
-      toClubId: cpu.id, amount: 500000, dueDate: DateTime(2027, 1, 15),
+      toClubId: cpu.id, amount: 500000, dueDate: DateTime(2027, 1, 1),
     );
     final before = initial.copyWith(
       clubs: clubs, fixtures: fixtures,
@@ -53,19 +54,28 @@ void main() {
     );
     final after = SeasonEngine.advance(before);
     var wages = 0;
+    var operations = 0;
     for (var date = before.currentDate; date.isBefore(after.currentDate);
         date = DateTime(date.year, date.month, date.day + 1)) {
       wages += FinanceEngine.dailyWageCost(user.payroll, date);
+      operations += FinanceEngine.dailyWageCost(StadiumEngine.operatingCost(user.stadium), date);
     }
     final prize = after.finances.singleWhere((t) => t.kind == FinanceKind.prizeMoney);
-    expect(after.userClub.money, user.money + prize.amount - wages - payment.amount);
+    expect(after.userClub.money, user.money + prize.amount - wages - operations - payment.amount);
     expect(after.userClub.squad.map((player) => player.id).toSet(),
         user.squad.map((player) => player.id).toSet());
     expect(after.transferInstallments.single.paid, isTrue);
     expect(after.transferInstallments.single.paidAt, payment.dueDate);
+    final paidEntry = after.finances.singleWhere(
+      (item) => item.id.startsWith('${payment.id}-'),
+    );
+    expect(paidEntry.season, 2027);
+    expect(paidEntry.createdAt, payment.dueDate);
     final entries = after.finances.where((item) => item.kind == FinanceKind.wages);
     expect(entries.fold<int>(0, (total, item) => total + item.amount), -wages);
     expect(entries.map((item) => item.id).toSet().length, entries.length);
+    final operatingEntries = after.finances.where((item) => item.kind == FinanceKind.operations);
+    expect(operatingEntries.fold<int>(0, (total, item) => total + item.amount), -operations);
     final nextCpu = after.clubs.firstWhere((club) => club.id == cpu.id);
     expect(nextCpu.transferBudget, 0);
     expect(nextCpu.squad.length, greaterThanOrEqualTo(16));

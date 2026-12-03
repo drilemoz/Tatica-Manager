@@ -207,6 +207,56 @@ void main() {
     );
   });
 
+  test('parcelas duplicadas não movimentam caixa duas vezes', () {
+    final initial = career('duplicate-installments');
+    final seller = initial.clubs.firstWhere((c) => c.id != initial.userClubId);
+    final payment = TransferInstallmentPayment(
+      id: 'one-debt', negotiationId: 'deal', playerId: seller.squad.first.id,
+      fromClubId: initial.userClubId, toClubId: seller.id,
+      amount: 100000, dueDate: initial.currentDate,
+    );
+    final state = initial.copyWith(transferInstallments: [payment, payment]);
+    expect(MarketCareerEngine.reservedCash(state, initial.userClubId), 100000);
+    final next = MarketCareerEngine.advanceDay(state).state;
+    expect(next.userClub.money, initial.userClub.money - 100000);
+    expect(next.clubs.firstWhere((c) => c.id == seller.id).money,
+        seller.money + 100000);
+    expect(next.transferInstallments.single.paid, isTrue);
+    expect(next.finances, hasLength(initial.finances.length + 1));
+    final retry = MarketCareerEngine.advanceDay(next.copyWith(
+      transferInstallments: [payment, next.transferInstallments.single],
+    )).state;
+    expect(retry.userClub.money, next.userClub.money);
+    expect(retry.finances, hasLength(next.finances.length));
+  });
+
+  test('parcelas vencidas são liquidadas primeiro e valores inválidos ignorados', () {
+    final initial = career('ordered-installments');
+    final seller = initial.clubs.firstWhere((c) => c.id != initial.userClubId);
+    final buyer = initial.userClub.copyWith(money: 100);
+    TransferInstallmentPayment payment(String id, int amount, DateTime date,
+        {String? destination}) => TransferInstallmentPayment(
+      id: id, negotiationId: 'deal', playerId: seller.squad.first.id,
+      fromClubId: buyer.id, toClubId: destination ?? seller.id,
+      amount: amount, dueDate: date,
+    );
+    final state = initial.copyWith(
+      clubs: initial.clubs.map((c) => c.id == buyer.id ? buyer : c).toList(),
+      transferInstallments: [
+        payment('new', 80, initial.currentDate),
+        payment('old', 80, initial.currentDate.subtract(const Duration(days: 1))),
+        payment('negative', -500, initial.currentDate),
+        payment('self', 5, initial.currentDate, destination: buyer.id),
+      ],
+    );
+    expect(MarketCareerEngine.reservedCash(state, buyer.id), 160);
+    final next = MarketCareerEngine.advanceDay(state).state;
+    expect(next.userClub.money, 20);
+    expect(next.clubs.firstWhere((c) => c.id == seller.id).money, seller.money + 80);
+    expect(next.transferInstallments.where((p) => p.paid).single.id, 'old');
+    expect(MarketCareerEngine.reservedCash(next, buyer.id), 80);
+  });
+
   test('ranking de técnicos inclui o treinador do usuário', () {
     final state = career('manager-ranking');
     final ranking = ManagerRankingEngine.rank(state);
