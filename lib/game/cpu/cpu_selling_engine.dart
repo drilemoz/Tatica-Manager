@@ -160,6 +160,7 @@ abstract final class CpuSellingEngine {
             : 1.12;
     if (player.overall >= seller.reputation) multiplier += .08;
     if (player.contract.endSeason <= season + 1) multiplier -= .03;
-    return max(base, (base * multiplier).round());
+    final asking = max(base, (base * multiplier).round());
+    return player.contract.releaseFee > 0 ? min(asking, player.contract.releaseFee) : asking;
   }
 }

@@ -23,8 +23,10 @@ import '../player/player_profile_screen.dart';
 
 part 'market_components.dart';
 part 'market_dialogs.dart';
+part 'market_history.dart';
+part 'market_overview.dart';
 
-enum MarketSection { market, observed, negotiations }
+enum MarketSection { market, observed, negotiations, history }
 
 class MarketScreen extends ConsumerStatefulWidget {
   const MarketScreen({
@@ -48,14 +50,15 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   String query = '';
   PlayerPosition? position;
   _MarketFilters filters = const _MarketFilters();
-  bool _searchExpanded = false;
-  late int _activeTab;
+  final _searchController = TextEditingController();
+  late final int _initialTab;
+  _MarketSort _sort = _MarketSort.overall;
 
   @override
   void initState() {
     super.initState();
     final legacy = widget.initialTab;
-    _activeTab = legacy == null
+    _initialTab = legacy == null
         ? widget.initialSection.index
         : legacy == 1
             ? MarketSection.observed.index
@@ -65,12 +68,25 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final career = ref.watch(gameControllerProvider).career!;
     final windowOpen = TransferWindowEngine.isOpen(career.currentDate);
     final entries = _entries(career);
     final filtered = entries.where((entry) => _matchesFilters(entry, career.season)).toList()
-      ..sort((a, b) => b.player.overall.compareTo(a.player.overall));
+      ..sort((a, b) {
+        final result = switch (_sort) {
+          _MarketSort.overall => b.player.overall.compareTo(a.player.overall),
+          _MarketSort.name => a.player.displayName.compareTo(b.player.displayName),
+          _MarketSort.age => a.player.age.compareTo(b.player.age),
+        };
+        return result != 0 ? result : a.player.id.compareTo(b.player.id);
+      });
     final observedEntries = entries
         .where(
           (entry) => career.scoutingReports.any(
@@ -86,112 +102,23 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       });
 
     return DefaultTabController(
-      length: 3,
-      initialIndex: _activeTab,
+      length: 4,
+      initialIndex: _initialTab,
       child: PremiumScaffold(
+        safeBottom: true,
         body: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (widget.showBackButton) ...[
-                        IconButton(
-                          tooltip: 'Voltar',
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Transferências',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.w900),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Buscar jogadores',
-                        onPressed: () => setState(
-                          () => _searchExpanded = !_searchExpanded,
-                        ),
-                        icon: Icon(
-                          _searchExpanded
-                              ? Icons.search_off_rounded
-                              : Icons.search_rounded,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Filtros avançados',
-                        onPressed: () async {
-                          final next = await showModalBottomSheet<_MarketFilters>(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (_) => _MarketFiltersSheet(
-                              initial: filters,
-                              clubs: career.clubs,
-                              nationalities: entries
-                                  .map((entry) => entry.player.nationality)
-                                  .toSet()
-                                  .toList()
-                                ..sort(),
-                            ),
-                          );
-                          if (next != null && mounted) {
-                            setState(() => filters = next);
-                          }
-                        },
-                        icon: Badge(
-                          isLabelVisible: filters.isActive,
-                          child: const Icon(Icons.filter_alt_outlined),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _TransferClubSummary(
-                    club: career.userClub,
-                    season: career.season,
-                    competitionName: CompetitionCatalog.displayNameForId(
-                      career.primaryCompetitionId,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _WindowStatus(open: windowOpen, date: career.currentDate),
-                  Text('Vagas comprometidas: ${TransferEngine.occupiedSlots(career.userClub, career.clubs, preContracts: career.pendingPreContractSlots(career.userClubId))}/${TransferEngine.maximumSquadSize}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                  if (career.pendingPreContractPayroll(career.userClubId) > 0)
-                    Text('Salários futuros (pré-contratos): ${formatMoney(career.pendingPreContractPayroll(career.userClubId))}/mês',
-                      style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                  if (_searchExpanded && _activeTab == MarketSection.market.index)
-                    _MarketSearchControls(
-                      query: query,
-                      position: position,
-                      filters: filters,
-                      onQueryChanged: (value) => setState(() => query = value),
-                      onPositionChanged: (value) => setState(() => position = value),
-                      onClearFilters: () =>
-                          setState(() => filters = const _MarketFilters()),
-                    ),
-                ],
-              ),
+            _MarketOverview(
+              career: career,
+              showBackButton: widget.showBackButton,
             ),
             TabBar(
-              onTap: (value) => setState(() => _activeTab = value),
-              tabs: [
-                const Tab(text: 'Mercado'),
-                const Tab(text: 'Observados'),
+              isScrollable: true,
+              tabs: const [
+                Tab(text: 'Mercado'),
+                Tab(text: 'Observados'),
                 Tab(text: 'Negociações'),
+                Tab(text: 'Histórico global'),
               ],
             ),
             Expanded(
@@ -200,9 +127,44 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                   _SearchTab(
                     entries: filtered,
                     windowOpen: windowOpen,
+                    controls: _MarketSearchControls(
+                      controller: _searchController,
+                      position: position,
+                      filters: filters,
+                      sort: _sort,
+                      count: filtered.length,
+                      onQueryChanged: (value) => setState(() => query = value),
+                      onPositionChanged: (value) => setState(() => position = value),
+                      onSortChanged: (value) => setState(() => _sort = value),
+                      onClearFilters: () {
+                        _searchController.clear();
+                        setState(() {
+                          query = '';
+                          position = null;
+                          filters = const _MarketFilters();
+                        });
+                      },
+                      onAdvanced: () async {
+                        final next = await showModalBottomSheet<_MarketFilters>(
+                          context: context,
+                          useSafeArea: true,
+                          isScrollControlled: true,
+                          builder: (_) => _MarketFiltersSheet(
+                            initial: filters,
+                            clubs: career.clubs,
+                            nationalities: entries.map((e) => e.player.nationality)
+                                .toSet().toList()..sort(),
+                          ),
+                        );
+                        if (next != null && mounted) {
+                          setState(() => filters = next);
+                        }
+                      },
+                    ),
                   ),
                   _ScoutingTab(entries: observedEntries),
                   _NegotiationsTab(career: career),
+                  _GlobalMarketHistory(career: career),
                 ],
               ),
             ),
@@ -276,159 +238,87 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   }
 }
 
-class _TransferClubSummary extends StatelessWidget {
-  const _TransferClubSummary({
-    required this.club,
-    required this.season,
-    required this.competitionName,
-  });
-
-  final Club club;
-  final int season;
-  final String competitionName;
-
-  @override
-  Widget build(BuildContext context) => SectionCard(
-        padding: const EdgeInsets.all(13),
-        child: Row(
-          children: [
-            ClubBadge(club: club, size: 58),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    club.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Temporada $season',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 11),
-                  ),
-                  Text(
-                    competitionName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.muted, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const Text(
-                  'ORÇAMENTO',
-                  style: TextStyle(color: AppColors.muted, fontSize: 10),
-                ),
-                Text(
-                  formatMoney(club.transferBudget),
-                  style: const TextStyle(
-                    color: AppColors.green,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'FOLHA MENSAL',
-                  style: TextStyle(color: AppColors.muted, fontSize: 10),
-                ),
-                Text(
-                  formatMoney(club.payroll),
-                  style: const TextStyle(
-                    color: AppColors.green,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-}
+enum _MarketSort { overall, name, age }
 
 class _MarketSearchControls extends StatelessWidget {
   const _MarketSearchControls({
-    required this.query,
+    required this.controller,
     required this.position,
     required this.filters,
+    required this.sort,
+    required this.count,
     required this.onQueryChanged,
     required this.onPositionChanged,
+    required this.onSortChanged,
     required this.onClearFilters,
+    required this.onAdvanced,
   });
 
-  final String query;
+  final TextEditingController controller;
   final PlayerPosition? position;
   final _MarketFilters filters;
+  final _MarketSort sort;
+  final int count;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<PlayerPosition?> onPositionChanged;
+  final ValueChanged<_MarketSort> onSortChanged;
   final VoidCallback onClearFilters;
+  final VoidCallback onAdvanced;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 9),
-        child: Column(
-          children: [
-            TextField(
-              onChanged: onQueryChanged,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search_rounded),
-                hintText: 'Nome, clube, país ou posição',
-              ),
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Expanded(child: TextField(
+            controller: controller,
+            onChanged: onQueryChanged,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search_rounded),
+              hintText: 'Nome, clube, país ou posição',
+              isDense: true,
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 35,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Todas'),
-                    selected: position == null,
-                    onSelected: (_) => onPositionChanged(null),
-                  ),
-                  const SizedBox(width: 6),
-                  ...PlayerPosition.values.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(item.label),
-                        selected: position == item,
-                        onSelected: (_) => onPositionChanged(item),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (filters.isActive) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.filter_alt_rounded,
-                    size: 16,
-                    color: AppColors.green,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      filters.summary,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.muted, fontSize: 11),
-                    ),
-                  ),
-                  TextButton(onPressed: onClearFilters, child: const Text('Limpar')),
-                ],
-              ),
+          )),
+          IconButton(
+            tooltip: 'Filtros avançados',
+            onPressed: onAdvanced,
+            icon: Badge(isLabelVisible: filters.isActive,
+              child: const Icon(Icons.filter_alt_outlined)),
+          ),
+          PopupMenuButton<_MarketSort>(
+            tooltip: 'Ordenar jogadores',
+            icon: const Icon(Icons.sort_rounded),
+            initialValue: sort,
+            onSelected: onSortChanged,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: _MarketSort.overall, child: Text('Qualidade (padrão)')),
+              PopupMenuItem(value: _MarketSort.name, child: Text('Nome')),
+              PopupMenuItem(value: _MarketSort.age, child: Text('Mais jovens')),
             ],
+          ),
+        ]),
+        const SizedBox(height: 6),
+        SizedBox(height: 46, child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            ChoiceChip(label: const Text('Todas'), selected: position == null,
+              onSelected: (_) => onPositionChanged(null)),
+            for (final item in PlayerPosition.values)
+              Padding(padding: const EdgeInsets.only(left: 6),
+                child: ChoiceChip(label: Text(item.label), selected: position == item,
+                  onSelected: (_) => onPositionChanged(item))),
           ],
-        ),
-      );
+        )),
+        Row(children: [
+          Expanded(child: Text('$count jogadores', style: const TextStyle(color: AppColors.muted))),
+          if (controller.text.isNotEmpty || position != null || filters.isActive)
+            TextButton(onPressed: onClearFilters, child: const Text('Limpar busca e filtros')),
+        ]),
+        if (filters.isActive)
+          Text(filters.summary, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+      ],
+    ),
+  );
 }

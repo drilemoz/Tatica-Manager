@@ -13,11 +13,16 @@ import 'package:tatica_manager/game/career/career_factory.dart';
 import 'package:tatica_manager/game/competition/competition_simulation_engine.dart';
 import 'package:tatica_manager/game/cpu/cpu_financial_recovery_engine.dart';
 import 'package:tatica_manager/game/cpu/cpu_manager_engine.dart';
+import 'package:tatica_manager/game/cpu/cpu_loan_market_engine.dart';
+import 'package:tatica_manager/game/cpu/cpu_market_news_engine.dart';
+import 'package:tatica_manager/game/cpu/cpu_pre_contract_engine.dart';
+import 'package:tatica_manager/game/season/career_news_archive.dart';
 import 'package:tatica_manager/game/finance/club_administration_engine.dart';
 import 'package:tatica_manager/game/season/calendar_engine.dart';
 import 'package:tatica_manager/game/season/daily_career_engine.dart';
 import 'package:tatica_manager/game/season/season_engine.dart';
 import 'package:tatica_manager/game/transfer/market_career_engine.dart';
+import 'package:tatica_manager/game/transfer/transfer_engine.dart';
 
 CareerState _career() => CareerFactory.create(
       careerId: 'multi-season-financial-integration',
@@ -57,8 +62,39 @@ void _checkLedger(CareerState state, int initialCash) {
   expect(ledger.every((entry) => entry.season == entry.createdAt.year), isTrue);
 }
 
+void _checkMarket(CareerState state) {
+  final active = state.clubs.expand((club) => club.squad).toList();
+  final all = [...active, ...state.freeAgents];
+  final clubIds = state.clubs.map((club) => club.id).toSet();
+  for (final club in state.clubs) {
+    expect(club.squad.length, lessThanOrEqualTo(TransferEngine.maximumSquadSize));
+    expect(club.squad.every((p) => p.clubId == club.id), isTrue);
+    expect(club.squad.every((p) => p.loan == null ||
+      (p.loan!.parentClubId != club.id && clubIds.contains(p.loan!.parentClubId))), isTrue);
+  }
+  expect(all.map((p) => p.id).toSet().length, all.length,
+      reason: 'Vínculos duplicados em ${state.currentDate}');
+  expect(state.clubs.fold<int>(0, (sum, club) => sum + club.payroll),
+      active.fold<int>(0, (sum, p) => sum + p.salary),
+      reason: 'Conservação da folha salarial');
+  expect(state.transferNegotiations.map((n) => n.id).toSet().length,
+      state.transferNegotiations.length);
+  expect(state.transferInstallments.map((p) => p.id).toSet().length,
+      state.transferInstallments.length);
+  expect(state.preContracts.where((a) => a.pending).map((a) => a.playerId).toSet().length,
+      state.preContracts.where((a) => a.pending).length);
+}
+
+CareerState _reviewDailyMarket(CareerState state) {
+  final pre = CpuPreContractEngine.review(state);
+  final loans = CpuLoanMarketEngine.review(pre.state);
+  final retained = CareerNewsArchive.append(recent: loans.state.news,
+      archive: loans.state.newsArchive, events: [...pre.events, ...loans.events]);
+  return loans.state.copyWith(news: retained.recent, newsArchive: retained.archive);
+}
+
 void main() {
-  test('dois campeonatos completos conciliam caixa, parcelas e orçamentos', () {
+  test('cinco campeonatos completos conciliam caixa, parcelas, elencos e orçamentos', () {
     var state = _career();
     final openingCash = state.userClub.money;
     final seller = state.clubs.firstWhere((club) => club.id != state.userClubId);
@@ -72,7 +108,7 @@ void main() {
       dueDate: DateTime(2027, 1, 1),
     );
     state = _reconcile(state.copyWith(transferInstallments: [payment]));
-    for (var year = 2026; year <= 2027; year++) {
+    for (var year = 2026; year <= 2030; year++) {
       var days = 0;
       while (!state.seasonComplete) {
         expect(++days, lessThanOrEqualTo(366), reason: 'Calendário travado');
@@ -88,18 +124,24 @@ void main() {
             userClubId: state.userClubId, season: state.season,
             round: state.roundIndex, currentDate: state.currentDate,
             careerId: state.careerId,
-            protectedPlayerIds: state.transferNegotiations
-                .where((item) => item.status.isOpen).map((item) => item.playerId).toSet(),
+            protectedPlayerIds: {...state.preContractPlayerIds, ...state.transferNegotiations
+                .where((item) => item.status.isOpen).map((item) => item.playerId)},
+            preContractSlots: {for (final club in state.clubs)
+              club.id: state.pendingPreContractSlots(club.id)},
             reservedCash: {
               for (final club in state.clubs)
-                club.id: MarketCareerEngine.reservedCash(state, club.id),
+                club.id: MarketCareerEngine.reservedCash(state, club.id) +
+                    3 * state.pendingPreContractPayroll(club.id),
             },
             reservedBudget: {
               for (final club in state.clubs)
                 club.id: MarketCareerEngine.reservedTransferBudget(state, club.id),
             },
           );
-          state = state.copyWith(clubs: market.clubs, freeAgents: market.freeAgents);
+          state = state.copyWith(clubs: market.clubs, freeAgents: market.freeAgents,
+            transferNegotiations: CpuMarketNewsEngine.recordMoves(result: market,
+              date: state.currentDate, season: state.season, round: state.roundIndex,
+              existing: state.transferNegotiations));
         }
         state = _reconcile(state);
         _checkBudgets(state);
@@ -108,25 +150,27 @@ void main() {
         state = CareerCalendarEngine.advanceDay(state);
         state = MarketCareerEngine.advanceDay(state).state;
         state = ClubAdministrationEngine.advanceDay(state);
-        state = CpuFinancialRecoveryEngine.review(_reconcile(state));
+        state = _reconcile(_reviewDailyMarket(CpuFinancialRecoveryEngine.review(_reconcile(state))));
+        _checkMarket(state);
         _checkBudgets(state);
         _checkLedger(state, openingCash);
       }
       expect(state.fixtures.where((fixture) => fixture.played), hasLength(380));
       state = SeasonEngine.advance(state);
       expect(state.season, year + 1);
-      expect(state.transferInstallments.single.paid, isTrue);
+      expect(state.transferInstallments.singleWhere((p) => p.id == payment.id).paid, isTrue);
       _checkBudgets(state);
       _checkLedger(state, openingCash);
       // Confere o estado persistível antes de continuar o exercício seguinte.
       state = CareerState.fromJson(state.toJson());
+      _checkMarket(state);
       _checkBudgets(state);
       _checkLedger(state, openingCash);
     }
-    expect(state.seasonHistory, hasLength(2));
+    expect(state.seasonHistory, hasLength(5));
     expect(state.finances.where((entry) => entry.kind == FinanceKind.prizeMoney),
-        hasLength(2));
-  }, timeout: const Timeout(Duration(minutes: 8)));
+        hasLength(5));
+  }, timeout: const Timeout(Duration(minutes: 25)));
 
   test('último jogo CPU encerra a temporada sem perder sua receita', () {
     final initial = _career();

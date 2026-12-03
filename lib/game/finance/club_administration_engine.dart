@@ -148,7 +148,7 @@ abstract final class ClubAdministrationEngine {
           ClubDepartment.transfers,
         FinanceKind.wages ||
         FinanceKind.contractRenewal ||
-        FinanceKind.signingBonus =>
+        FinanceKind.signingBonus || FinanceKind.matchBonus =>
           ClubDepartment.payroll,
         FinanceKind.stadiumInvestment => ClubDepartment.stadium,
         FinanceKind.operations => ClubDepartment.operations,

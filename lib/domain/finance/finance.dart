@@ -19,6 +19,7 @@ enum FinanceKind {
   contractRenewal,
   signingBonus,
   stadiumInvestment,
+  matchBonus,
 }
 
 enum FinanceCategory {
@@ -48,6 +49,7 @@ extension FinanceKindX on FinanceKind {
         FinanceKind.operations => 'Operações',
         FinanceKind.contractRenewal => 'Renovação contratual',
         FinanceKind.signingBonus => 'Luvas e bônus de assinatura',
+        FinanceKind.matchBonus => 'Bônus por vitória',
         FinanceKind.stadiumInvestment => 'Investimento no estádio',
       };
 
@@ -66,7 +68,7 @@ extension FinanceKindX on FinanceKind {
           FinanceCategory.commercial,
         FinanceKind.wages ||
         FinanceKind.contractRenewal ||
-        FinanceKind.signingBonus =>
+        FinanceKind.signingBonus || FinanceKind.matchBonus =>
           FinanceCategory.payroll,
         FinanceKind.playerSale ||
         FinanceKind.transferIn ||

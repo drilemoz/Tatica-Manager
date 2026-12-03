@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import '../../domain/club/club.dart';
-import '../../domain/contract/contract.dart';
 import '../../domain/finance/finance.dart';
 import '../../domain/player/player.dart';
 import '../../domain/season/career_event.dart';
@@ -146,6 +145,10 @@ abstract final class MarketCareerEngine {
       scoutingReports: [...state.scoutingReports, report],
     );
   }
+
+  static CareerState stopScouting(CareerState state, String playerId) =>
+      state.copyWith(scoutingReports: state.scoutingReports
+          .where((report) => report.playerId != playerId).toList());
 
   static PlayerScoutingReport? reportFor(CareerState state, String playerId) =>
       state.scoutingReports.where((item) => item.playerId == playerId).firstOrNull;
@@ -412,7 +415,8 @@ abstract final class MarketCareerEngine {
       contractYears: kind == TransferNegotiationKind.loan
           ? 1
           : years.clamp(1, 5).toInt(),
-      signingBonus: 0,
+      signingBonus: kind == TransferNegotiationKind.loan ? 0 :
+          ContractEngine.signingPackage(salary.clamp(1, 100000000).toInt()),
       installments: 1,
       startedAt: state.currentDate,
       nextActionDate: state.currentDate.add(const Duration(days: 5)),
@@ -572,6 +576,8 @@ abstract final class MarketCareerEngine {
               (item) => item.id == negotiationId && item.status == TransferNegotiationStatus.accepted
                   ? item.copyWith(
                       status: TransferNegotiationStatus.completed,
+                      completedAt: state.currentDate,
+                      playerName: _findPlayer(state, item.playerId)?.displayName,
                       message: switch (item.kind) {
                         TransferNegotiationKind.permanentTransfer =>
                           'Transferência concluída.',
@@ -714,7 +720,11 @@ abstract final class MarketCareerEngine {
   static MarketCareerAdvance advanceDay(CareerState state) {
     final events = <CareerEvent>[];
     final reports = state.scoutingReports.map((report) {
-      if (!_isBefore(report.updatedAt, state.currentDate)) return report;
+      if (report.level == ScoutingLevel.complete ||
+          !_isBefore(report.updatedAt, state.currentDate) ||
+          _findPlayer(state, report.playerId) == null) {
+        return report;
+      }
       final days = report.daysObserved + 1;
       final level = days >= 4
           ? ScoutingLevel.complete
@@ -1201,6 +1211,7 @@ abstract final class MarketCareerEngine {
           years: negotiation.contractYears,
           requireSellerMinimum: seller?.id != state.userClubId,
           upfrontFee: upfront,
+          signingBonus: negotiation.signingBonus,
         );
         if (decision.accepted) {
           final sentByUser = negotiation.toClubId == state.userClubId;
@@ -1233,8 +1244,8 @@ abstract final class MarketCareerEngine {
 
   static Player _purchasedLoanPlayer(Player player, DateTime date) => player.copyWith(
     clearLoan: true, listed: false, availableForLoan: false,
-    contract: PlayerContract(salary: player.loan!.purchaseSalary,
-        endSeason: date.year + 2),
+    contract: ContractEngine.signedContract(player: player, salary: player.loan!.purchaseSalary,
+        endSeason: date.year + 2, package: 0),
   );
 
   /// A opção é um direito, não uma dívida. Seu exercício é explícito e
@@ -1262,7 +1273,9 @@ abstract final class MarketCareerEngine {
     if (state.transferInstallments.any((item) => item.id == paymentId)) {
       throw StateError('Esta cláusula já foi registrada.');
     }
-    if (availableCash(state, borrower.id) < fee + loan.purchaseSalary ||
+    final futureReserve = borrower.id == state.userClubId
+        ? 0 : 3 * state.pendingPreContractPayroll(borrower.id);
+    if (availableCash(state, borrower.id) - futureReserve < fee + loan.purchaseSalary ||
         borrower.transferBudget - reservedTransferBudget(state, borrower.id) < fee) {
       throw StateError('Caixa ou verba insuficiente para exercer a opção de compra.');
     }
@@ -1349,10 +1362,12 @@ abstract final class MarketCareerEngine {
         if (loan.hasPurchaseClause && loan.purchaseKind == LoanPurchaseKind.option &&
             borrower.id != state.userClubId && loan.purchaseFee <= player.marketValue) {
           final working = state.copyWith(clubs: clubs);
-          final withoutPlayer = borrower.copyWith(squad: borrower.squad
+          final currentBorrower = working.clubs.firstWhere((club) => club.id == borrower.id);
+          final withoutPlayer = currentBorrower.copyWith(squad: currentBorrower.squad
               .where((item) => item.id != player.id).toList());
           final spendable = CpuFinancialEngine.spendableClub(withoutPlayer,
-            reservedCash: reservedCash(working, borrower.id),
+            reservedCash: reservedCash(working, borrower.id) +
+                3 * working.pendingPreContractPayroll(borrower.id),
             reservedBudget: reservedTransferBudget(working, borrower.id));
           final useful = CpuSquadNeedsEngine.assess(withoutPlayer).any((need) =>
               need.matches(player) && CpuRecruitmentEngine.isUsefulUpgrade(player, need) &&

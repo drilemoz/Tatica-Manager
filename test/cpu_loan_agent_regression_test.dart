@@ -55,6 +55,30 @@ void main() {
     expect(result.state.transferInstallments, isEmpty);
   });
 
+  test('opção CPU no vencimento preserva margem salarial dos pré-contratos', () {
+    final signed = CpuLoanMarketEngine.review(scenario(budget: 100000)).state;
+    final deal = signed.transferNegotiations.single;
+    expect(deal.purchaseKind, LoanPurchaseKind.option);
+    final due = signed.copyWith(currentDate: deal.loanEndDate!,
+      clubs: signed.clubs.map((club) => club.id == deal.toClubId
+        ? club.copyWith(money: 200000000, transferBudget: 100000000) : club).toList());
+    final bought = MarketCareerEngine.advanceDay(due).state;
+    expect(bought.transferInstallments.single.paid, isTrue);
+    final target = due.userClub.squad.first;
+    final committed = due.copyWith(preContracts: [PlayerPreContract(
+      playerId: target.id, playerName: target.displayName,
+      fromClubId: due.userClubId, toClubId: deal.toClubId,
+      startSeason: due.season + 1, endSeason: due.season + 2,
+      salary: 100000000, signingBonus: 0,
+    )]);
+    final returned = MarketCareerEngine.advanceDay(committed).state;
+    expect(returned.transferInstallments, isEmpty);
+    expect(returned.clubs.firstWhere((c) => c.id == deal.fromClubId)
+      .squad.singleWhere((p) => p.id == deal.playerId).loan, isNull);
+    expect(returned.clubs.firstWhere((c) => c.id == deal.toClubId).money,
+      due.clubs.firstWhere((c) => c.id == deal.toClubId).money);
+  });
+
   test('janela fechada e verba zero impedem empréstimo automático', () {
     final base = scenario();
     expect(CpuLoanMarketEngine.review(base.copyWith(currentDate: DateTime(base.season, 5, 8))).events, isEmpty);

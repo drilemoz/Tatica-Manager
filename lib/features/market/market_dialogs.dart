@@ -208,6 +208,7 @@ Future<void> _showPlayerMarketSheet(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (sheetContext) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
@@ -313,6 +314,23 @@ Future<void> _showPlayerMarketSheet(
                     },
                     icon: const Icon(Icons.visibility_rounded),
                     label: const Text('Observar'),
+                  ),
+                if (report != null)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final saved = await ref.read(transferControllerProvider).stopScouting(player.id);
+                      if (sheetContext.mounted) {
+                        if (saved) {
+                          Navigator.of(sheetContext).pop();
+                        } else {
+                          ScaffoldMessenger.of(sheetContext).showSnackBar(
+                            const SnackBar(content: Text('Não foi possível salvar.')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.visibility_off_outlined),
+                    label: const Text('Parar observação'),
                   ),
                 if (canPreContract)
                   OutlinedButton.icon(

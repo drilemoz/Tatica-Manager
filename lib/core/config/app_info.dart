@@ -7,11 +7,47 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.171';
+  static const String version = '0.1.1.175';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(
+      version: '0.1.1.175',
+      title: 'Auditoria do mercado e integração financeira',
+      changes: [
+        'Proteção da reserva salarial na compra facultativa e entressafra.',
+        'Teste integrado ampliado para cinco temporadas.',
+        'Documentação de continuidade para expansão dos campeonatos.',
+      ],
+    ),
+    ReleaseNote(
+      version: '0.1.1.174',
+      title: 'Central de transferências e contratos',
+      changes: [
+        'Cabeçalho compacto e painel financeiro com reservas e vagas.',
+        'Busca, filtros, ordenação e histórico com controles roláveis.',
+        'Contratos com busca, ordenação e filtro de vencimento simplificado.',
+      ],
+    ),
+    ReleaseNote(
+      version: '0.1.1.173',
+      title: 'Histórico global e observação',
+      changes: [
+        'Registro persistente das compras diretas da CPU.',
+        'Consulta global com busca e filtro do próprio clube.',
+        'Encerramento de observação e prazo de contraproposta.',
+      ],
+    ),
+    ReleaseNote(
+      version: '0.1.1.172',
+      title: 'Contratos e comissões',
+      changes: [
+        'Agências fictícias, luvas e comissões registradas no contrato.',
+        'Cláusula de saída e bônus por vitória dos participantes.',
+        'Luvas da CPU e débito centralizado de assinaturas.',
+      ],
+    ),
     ReleaseNote(
       version: '0.1.1.171',
       title: 'Mercado CPU, empresários e olheiros',

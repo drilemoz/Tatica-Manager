@@ -280,7 +280,8 @@ abstract final class SeasonEngine {
     final clubs = <Club>[];
     for (var club in state.clubs) {
       final isManaged = state.managerEmployed && club.id == state.userClubId;
-      final committed = MarketCareerEngine.reservedCash(state, club.id);
+      final committed = MarketCareerEngine.reservedCash(state, club.id) +
+          3 * state.pendingPreContractPayroll(club.id);
       final oldCount = club.squad.length;
       // O treinador humano decide as contratações normais. A CPU só pode
       // contratar se pagar as luvas e preservar três folhas projetadas.

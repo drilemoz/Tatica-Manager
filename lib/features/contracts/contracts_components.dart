@@ -89,10 +89,10 @@ class ContractsOverviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Revisão de $total atleta(s) do elenco principal',
+                      '$total vínculos próprios, incluindo cedidos',
                       style: const TextStyle(
                         color: AppColors.muted,
-                        fontSize: 10.5,
+                        fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -150,7 +150,7 @@ class ContractsOverviewCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _MoneyMetric(
-                    label: 'Valor do elenco',
+                    label: 'Valor dos vínculos',
                     value: compactMoney(squadValue),
                   ),
                 ),
@@ -161,49 +161,6 @@ class ContractsOverviewCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class ContractFilterBar extends StatelessWidget {
-  const ContractFilterBar({
-    super.key,
-    required this.selected,
-    required this.onSelected,
-    required this.counts,
-  });
-
-  final ContractListFilter selected;
-  final ValueChanged<ContractListFilter> onSelected;
-  final Map<ContractListFilter, int> counts;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 40,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: ContractListFilter.values.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 7),
-          itemBuilder: (context, index) {
-            final filter = ContractListFilter.values[index];
-            final active = filter == selected;
-            return ChoiceChip(
-              selected: active,
-              onSelected: (_) => onSelected(filter),
-              showCheckmark: false,
-              label: Text('${filter.label} ${counts[filter] ?? 0}'),
-              labelStyle: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                color: active ? Colors.black : AppColors.muted,
-              ),
-              selectedColor: AppColors.green,
-              backgroundColor: AppColors.surface,
-              side: BorderSide(
-                color: active ? AppColors.green : AppColors.border,
-              ),
-            );
-          },
-        ),
-      );
 }
 
 enum ContractListFilter { all, risk, attention, safe }
@@ -278,7 +235,7 @@ class ContractPlayerCard extends StatelessWidget {
                         Text(
                           '${compactMoney(player.salary)}/mês',
                           style: const TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -289,8 +246,17 @@ class ContractPlayerCard extends StatelessWidget {
                       '${player.age} anos • ${player.primaryPosition.label} • contrato até ${player.contract.endSeason}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.muted, fontSize: 10),
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12),
                     ),
+                    const SizedBox(height: 4),
+                    Text(ContractEngine.agentName(player),
+                        style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    if (player.contract.releaseFee > 0)
+                      Text('Cláusula ${compactMoney(player.contract.releaseFee)} · Vitória ${compactMoney(player.contract.winBonus)}',
+                          style: const TextStyle(fontSize: 12)),
+                    if (player.contract.signingPackage > 0)
+                      Text('Luvas pagas ${compactMoney(player.contract.signingPackage)} · Comissão ${compactMoney(player.contract.agentCommission)}',
+                          style: const TextStyle(fontSize: 12)),
                     const SizedBox(height: 7),
                     Row(
                       children: [
@@ -312,7 +278,7 @@ class ContractPlayerCard extends StatelessWidget {
                             textAlign: TextAlign.end,
                             style: const TextStyle(
                               color: AppColors.muted,
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -328,7 +294,6 @@ class ContractPlayerCard extends StatelessWidget {
                 onPressed: onRenew,
                 icon: Icon(Icons.edit_note_rounded, color: color),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
             ],
           ),
         ),
@@ -376,7 +341,7 @@ class _OverviewCount extends StatelessWidget {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppColors.muted, fontSize: 10),
+                        style: const TextStyle(color: AppColors.muted, fontSize: 12),
                       ),
                     ),
                     const SizedBox(width: 2),
@@ -400,7 +365,7 @@ class _MoneyMetric extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
           const SizedBox(height: 2),
           Text(
             value,

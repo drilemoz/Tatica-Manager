@@ -533,6 +533,7 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
         clubs: clubs,
         fixtures: fixtures,
         fixture: resultFixture,
+        participantsByClub: participantsByClub,
       );
       clubs = finance.clubs;
       financeTransactions.addAll(finance.transactions);
@@ -566,6 +567,7 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
 
     var freeAgents = career.freeAgents;
     var marketEvents = <CareerEvent>[];
+    var marketRecords = career.transferNegotiations;
     if (primaryMatch) {
       final cpu = CpuManagerEngine.runRound(
         clubs: clubs,
@@ -591,6 +593,10 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
       );
       clubs = cpu.clubs;
       freeAgents = cpu.freeAgents;
+      marketRecords = CpuMarketNewsEngine.recordMoves(
+        result: cpu, date: career.currentDate, season: career.season,
+        round: round, existing: marketRecords,
+      );
       marketEvents = CpuMarketNewsEngine.build(
         result: cpu,
         date: career.currentDate,
@@ -618,6 +624,7 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
       starterIds: live.userStarterIds,
       tactic: live.userTactic,
       finances: financeTransactions,
+      transferNegotiations: marketRecords,
       news: retainedNews.recent,
       newsArchive: retainedNews.archive,
       matchHistory: [...career.matchHistory, live.result],

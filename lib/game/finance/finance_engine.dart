@@ -32,7 +32,13 @@ abstract final class FinanceEngine {
     required List<Club> clubs,
     required List<MatchFixture> fixtures,
     required MatchFixture fixture,
+    Map<String, Set<String>> participantsByClub = const {},
   }) {
+    if (career.fixtures.any((item) => item.id == fixture.id && item.played)) {
+      return FixtureFinanceResult(clubs: clubs, transactions: const []);
+    }
+    final played = fixtures.where((item) => item.id == fixture.id && item.played).firstOrNull;
+    final score = played?.score;
     final competitionFixtures = fixtures
         .where((item) => item.competitionId == fixture.competitionId)
         .toList(growable: false);
@@ -85,7 +91,21 @@ abstract final class FinanceEngine {
               home: home, tablePosition: position,
             );
       if (club.id == career.userClubId) transactions.addAll(result.transactions);
-      return result.club;
+      final won = score != null && (home ? score.home > score.away : score.away > score.home);
+      final participants = participantsByClub[club.id] ?? const <String>{};
+      final bonus = won ? club.squad.where((player) => player.loan == null &&
+          participants.contains(player.id)).fold<int>(0, (sum, player) =>
+              sum + max(0, player.contract.winBonus)) : 0;
+      if (bonus == 0) return result.club;
+      if (club.id == career.userClubId) {
+        transactions.add(FinanceTransaction(
+          id: 'match-bonus-${club.id}-${fixture.id}', season: career.season,
+          round: fixture.round, kind: FinanceKind.matchBonus,
+          description: 'Bônus por vitória — participantes', amount: -bonus,
+          createdAt: fixture.date,
+        ));
+      }
+      return result.club.copyWith(money: result.club.money - bonus);
     }).toList(growable: false);
     return FixtureFinanceResult(clubs: updated, transactions: transactions);
   }

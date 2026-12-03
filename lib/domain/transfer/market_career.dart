@@ -138,6 +138,8 @@ class TransferNegotiation {
     this.borrowerSalaryPercent = 100,
     this.purchaseKind = LoanPurchaseKind.none,
     this.purchaseFee = 0,
+    this.completedAt,
+    this.playerName,
   });
 
   final String id;
@@ -161,6 +163,8 @@ class TransferNegotiation {
   final int borrowerSalaryPercent;
   final LoanPurchaseKind purchaseKind;
   final int purchaseFee;
+  final DateTime? completedAt;
+  final String? playerName;
 
   int get mandatoryPurchaseFee => kind == TransferNegotiationKind.loan &&
       purchaseKind == LoanPurchaseKind.obligation && purchaseFee > 0 ? purchaseFee : 0;
@@ -182,6 +186,8 @@ class TransferNegotiation {
     DateTime? loanEndDate,
     int? borrowerSalaryPercent,
     bool clearLoanEndDate = false,
+    DateTime? completedAt,
+    String? playerName,
   }) =>
       TransferNegotiation(
         id: id,
@@ -207,6 +213,8 @@ class TransferNegotiation {
         borrowerSalaryPercent: borrowerSalaryPercent ?? this.borrowerSalaryPercent,
         purchaseKind: purchaseKind,
         purchaseFee: purchaseFee,
+        completedAt: completedAt ?? this.completedAt,
+        playerName: playerName ?? this.playerName,
         loanEndDate:
             clearLoanEndDate ? null : (loanEndDate ?? this.loanEndDate),
       );
@@ -233,12 +241,16 @@ class TransferNegotiation {
         'borrowerSalaryPercent': borrowerSalaryPercent,
         'purchaseKind': purchaseKind.name,
         'purchaseFee': purchaseFee,
+        'completedAt': completedAt?.toIso8601String(),
+        'playerName': playerName,
       };
 
   factory TransferNegotiation.fromJson(Map<String, dynamic> json) =>
       TransferNegotiation(
         id: json['id'] as String? ?? '',
         playerId: json['playerId'] as String? ?? '',
+        completedAt: DateTime.tryParse(json['completedAt'] as String? ?? ''),
+        playerName: json['playerName'] as String?,
         kind: TransferNegotiationKind.values.firstWhere(
           (value) => value.name == json['kind'],
           orElse: () => TransferNegotiationKind.permanentTransfer,

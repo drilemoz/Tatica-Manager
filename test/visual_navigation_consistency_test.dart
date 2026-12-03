@@ -93,8 +93,10 @@ void main() {
     final inbox = File('lib/features/inbox/inbox_screen.dart').readAsStringSync();
 
     expect(market, contains('this.showBackButton = false'));
-    expect(market, contains('if (widget.showBackButton)'));
-    expect(market, contains('Navigator.of(context).pop()'));
+    final overview = File('lib/features/market/market_overview.dart').readAsStringSync();
+    expect(market, contains('showBackButton: widget.showBackButton'));
+    expect(overview, contains('if (showBackButton)'));
+    expect(overview, contains('Navigator.of(context).pop()'));
     expect(home, contains('MarketScreen(showBackButton: true)'));
     expect(inbox, contains('showBackButton: true'));
   });

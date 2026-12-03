@@ -18,8 +18,13 @@ class ContractsScreen extends ConsumerStatefulWidget {
   ConsumerState<ContractsScreen> createState() => _ContractsScreenState();
 }
 
+enum _ContractSort { expiry, name, salary }
+
 class _ContractsScreenState extends ConsumerState<ContractsScreen> {
   ContractListFilter filter = ContractListFilter.all;
+  _ContractSort _sort = _ContractSort.expiry;
+  String _query = '';
+
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +41,14 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
         playerHolders[player.id] = club.id;
       }
     }
-    players.sort((a, b) => a.contract.endSeason.compareTo(b.contract.endSeason));
+    players.sort((a, b) {
+      final result = switch (_sort) {
+        _ContractSort.expiry => a.contract.endSeason.compareTo(b.contract.endSeason),
+        _ContractSort.name => a.displayName.compareTo(b.displayName),
+        _ContractSort.salary => b.salary.compareTo(a.salary),
+      };
+      return result != 0 ? result : a.id.compareTo(b.id);
+    });
     final statuses = {
       for (final player in players)
         player.id: _statusFor(player, career.season),
@@ -46,6 +58,10 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
     final safe = statuses.values.where((status) => status == ContractVisualStatus.safe).length;
     final squadValue = players.fold<int>(0, (sum, player) => sum + player.marketValue);
     final visible = players.where((player) {
+      final term = _query.trim().toLowerCase();
+      if (!'${player.displayName} ${player.primaryPosition.label}'.toLowerCase().contains(term)) {
+        return false;
+      }
       final status = statuses[player.id]!;
       return switch (filter) {
         ContractListFilter.all => true,
@@ -62,6 +78,7 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
         subtitle: 'Temporada ${career.season}',
       ),
       body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
         children: [
           ContractsOverviewCard(
@@ -74,24 +91,40 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
             onStatusSelected: (value) => setState(() => filter = value),
           ),
           const SizedBox(height: 10),
-          ContractFilterBar(
-            selected: filter,
-            onSelected: (value) => setState(() => filter = value),
-            counts: {
-              ContractListFilter.all: players.length,
-              ContractListFilter.risk: risk,
-              ContractListFilter.attention: attention,
-              ContractListFilter.safe: safe,
-            },
-          ),
-          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: TextField(
+              onChanged: (value) => setState(() => _query = value),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search_rounded),
+                hintText: 'Nome ou posição', isDense: true,
+              ),
+            )),
+            PopupMenuButton<_ContractSort>(
+              tooltip: 'Ordenar contratos',
+              icon: const Icon(Icons.sort_rounded),
+              initialValue: _sort,
+              onSelected: (value) => setState(() => _sort = value),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: _ContractSort.expiry, child: Text('Vencimento')),
+                PopupMenuItem(value: _ContractSort.name, child: Text('Nome')),
+                PopupMenuItem(value: _ContractSort.salary, child: Text('Maior salário')),
+              ],
+            ),
+          ]),
+          Row(children: [
+            Expanded(child: Text('${visible.length} de ${players.length} contratos · ${filter.label}',
+              style: const TextStyle(color: AppColors.muted))),
+            if (filter != ContractListFilter.all)
+              TextButton(onPressed: () => setState(() => filter = ContractListFilter.all),
+                child: const Text('Todos')),
+          ]),
           if (visible.isEmpty)
             const SectionCard(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 18),
                 child: Center(
                   child: Text(
-                    'Nenhum contrato neste filtro.',
+                    'Nenhum contrato corresponde à busca e ao filtro.',
                     style: TextStyle(color: AppColors.muted),
                   ),
                 ),

@@ -26,6 +26,24 @@ class ContractNegotiationResult {
 }
 
 abstract final class ContractEngine {
+  static int signingPackage(int salary) => max(0, salary) * 2;
+  static int agentCommission(int package) => max(0, package) ~/ 20;
+
+  /// Fictional stable agency identity, independent of runtime hashCode.
+  static String agentName(Player player) {
+    final number = player.id.codeUnits.fold<int>(0, (a, b) => (a * 31 + b) % 997);
+    return 'Agência TM-${(number % 24 + 1).toString().padLeft(2, '0')}';
+  }
+
+  static PlayerContract signedContract({required Player player,
+      required int salary, required int endSeason, required int package,
+      int? commission}) => PlayerContract(
+    salary: salary, endSeason: endSeason,
+    signingPackage: package, agentCommission: commission ?? agentCommission(package),
+    releaseFee: (player.marketValue * 2).clamp(1, 1000000000).toInt(),
+    winBonus: salary ~/ 100,
+  );
+
   static int expectedSalary(Player player) {
     final rolePremium =
         player.overall >= 84 ? 1.28 : player.overall >= 78 ? 1.15 : 1.02;
@@ -75,7 +93,7 @@ abstract final class ContractEngine {
             ? 1.10
             : 1.0;
     final threshold = (expected * durationFactor).round();
-    final signingCost = proposal.salary * 2;
+    final signingCost = signingPackage(proposal.salary);
 
     if (clubMoney < signingCost) {
       return ContractNegotiationResult(
@@ -98,10 +116,8 @@ abstract final class ContractEngine {
     return ContractNegotiationResult(
       accepted: true,
       player: player.copyWith(
-        contract: PlayerContract(
-          salary: proposal.salary,
-          endSeason: season + proposal.years,
-        ),
+        contract: signedContract(player: player, salary: proposal.salary,
+          endSeason: season + proposal.years, package: signingCost),
         morale: min(100, player.morale + 6),
       ),
       signingCost: signingCost,
@@ -121,10 +137,8 @@ abstract final class ContractEngine {
       listed: false,
       availableForLoan: false,
       clearLoan: true,
-      contract: PlayerContract(
-        salary: salary,
-        endSeason: season + years,
-      ),
+      contract: signedContract(player: player, salary: salary,
+        endSeason: season + years, package: signingPackage(salary)),
       morale: min(100, player.morale + 4),
     );
   }

@@ -1,11 +1,42 @@
 import '../../domain/club/club.dart';
 import '../../domain/player/player.dart';
 import '../../domain/season/career_event.dart';
+import '../../domain/transfer/market_career.dart';
 import 'cpu_manager_engine.dart';
 
 /// Converte negócios concluídos pela CPU em notícias usando o mesmo sistema de
 /// CareerEvent já persistido pela carreira.
 abstract final class CpuMarketNewsEngine {
+  /// Registros permanentes, independentes do limite do arquivo de notícias.
+  static List<TransferNegotiation> recordMoves({
+    required CpuMarketResult result,
+    required DateTime date,
+    required int season,
+    required int round,
+    required List<TransferNegotiation> existing,
+  }) {
+    final records = {for (final item in existing) item.id: item};
+    for (final move in result.moves) {
+      final buyer = result.clubs.where((club) => club.id == move.toClubId).firstOrNull;
+      final player = buyer == null ? null : _findPlayer(buyer, move.playerId);
+      if (player == null) {
+        continue;
+      }
+      final id = 'cpu-market-$season-$round-${move.playerId}-${move.toClubId}';
+      records.putIfAbsent(id, () => TransferNegotiation(
+        id: id, playerId: move.playerId, playerName: move.playerName,
+        fromClubId: move.fromClubId, toClubId: move.toClubId,
+        fee: move.fee, salary: player.salary,
+        contractYears: player.contract.endSeason - season,
+        signingBonus: player.contract.signingPackage, installments: 1,
+        startedAt: date, nextActionDate: date, completedAt: date,
+        status: TransferNegotiationStatus.completed,
+        message: 'Contratação direta da CPU concluída.',
+      ));
+    }
+    return records.values.toList(growable: false);
+  }
+
   static List<CareerEvent> build({
     required CpuMarketResult result,
     required DateTime date,

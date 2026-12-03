@@ -222,7 +222,8 @@ abstract final class CpuManagerEngine {
               .firstOrNull;
           if (currentPlayer == null ||
               !CpuFinancialEngine.canAfford(
-                buyer: spendingView(buyer),
+                buyer: spendingView(buyer).copyWith(money: spendingView(buyer).money -
+                    ContractEngine.signingPackage(target.salary)),
                 need: need,
                 player: currentPlayer,
                 fee: 0,
@@ -237,6 +238,7 @@ abstract final class CpuManagerEngine {
             salary: target.salary,
             years: target.years,
             season: season,
+            signingBonus: ContractEngine.signingPackage(target.salary),
           );
           if (!execution.decision.accepted) continue;
 
@@ -280,7 +282,8 @@ abstract final class CpuManagerEngine {
           season: season,
         );
         if (!CpuFinancialEngine.canAfford(
-          buyer: spendingView(buyer),
+          buyer: spendingView(buyer).copyWith(money: spendingView(buyer).money -
+              ContractEngine.signingPackage(target.salary)),
           need: need,
           player: currentPlayer,
           fee: currentFee,
@@ -297,6 +300,7 @@ abstract final class CpuManagerEngine {
           salary: target.salary,
           years: target.years,
           season: season,
+          signingBonus: ContractEngine.signingPackage(target.salary),
         );
         if (!execution.decision.accepted) continue;
 

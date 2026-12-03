@@ -117,6 +117,8 @@ abstract final class CompetitionSimulationEngine {
         clubs: clubs,
         fixtures: fixtures,
         fixture: fixture,
+        participantsByClub: {fixture.homeClubId: homeStarters.toSet(),
+          fixture.awayClubId: awayStarters.toSet()},
       );
       clubs = finance.clubs;
       financeTransactions.addAll(finance.transactions);

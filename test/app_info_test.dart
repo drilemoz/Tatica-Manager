@@ -4,13 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tatica_manager/core/config/app_info.dart';
 
 void main() {
-  test('Sobre / Novidades mantém três releases e canais de apoio', () {
+  test('Sobre / Novidades mantém pelo menos três releases e canais de apoio', () {
     final currentVersion = File('VERSION').readAsStringSync().trim();
     final releaseVersions =
         AppInfo.recentReleases.map((release) => release.version).toList();
 
     expect(AppInfo.version, currentVersion);
-    expect(AppInfo.recentReleases, hasLength(3));
+    expect(AppInfo.recentReleases.length, greaterThanOrEqualTo(3));
     expect(releaseVersions.first, currentVersion);
     expect(releaseVersions.toSet(), hasLength(releaseVersions.length));
     expect(

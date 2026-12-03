@@ -63,6 +63,15 @@ class TransferController {
     }
   }
 
+  Future<bool> stopScouting(String playerId) async {
+    final career = ref.read(gameControllerProvider).career;
+    if (career == null) {
+      return false;
+    }
+    return _game.commitCareer(MarketCareerEngine.stopScouting(career, playerId),
+      message: 'Observação encerrada.');
+  }
+
   Future<TransferOperationResult> startMarketNegotiation({
     required String playerId,
     required int fee,
@@ -574,6 +583,7 @@ class TransferController {
       season: career.season,
       requireSellerMinimum: seller?.id != career.userClubId,
       upfrontFee: upfront,
+      signingBonus: signingCash,
     );
     if (!execution.decision.accepted) {
       final counter = execution.decision.counterOffer;
@@ -581,6 +591,9 @@ class TransferController {
         status: counter == null
             ? TransferNegotiationStatus.rejected
             : TransferNegotiationStatus.countered,
+        nextActionDate: career.currentDate.add(const Duration(
+          days: MarketCareerEngine.responseValidityDays,
+        )),
         counterFee: counter,
         clearCounterFee: counter == null,
         message: execution.decision.reason,
@@ -596,19 +609,13 @@ class TransferController {
       );
     }
 
-    var clubs = career.clubs.map((club) {
+    final clubs = career.clubs.map((club) {
       if (club.id == buyer.id) return execution.buyer;
       if (seller != null && club.id == seller.id) return execution.seller!;
       return club;
     }).toList(growable: false);
     final finances = [...career.finances];
     if (negotiation.signingBonus > 0) {
-      final signedBuyer = execution.buyer.copyWith(
-        money: execution.buyer.money - negotiation.signingBonus,
-      );
-      clubs = clubs
-          .map((club) => club.id == buyer.id ? signedBuyer : club)
-          .toList(growable: false);
       if (userIsBuyer) {
         finances.add(
           FinanceTransaction(
@@ -616,7 +623,7 @@ class TransferController {
             season: career.season,
             round: career.currentRound,
             kind: FinanceKind.signingBonus,
-            description: 'Bônus de assinatura de ${player.displayName}',
+            description: 'Luvas e comissão de ${player.displayName}',
             amount: -negotiation.signingBonus,
             createdAt: career.currentDate,
           ),
@@ -756,7 +763,7 @@ class TransferController {
           season: next.season,
           round: next.currentRound,
           kind: FinanceKind.contractRenewal,
-          description: 'Renovação de ${player.displayName}',
+          description: 'Renovação e comissão de ${player.displayName}',
           amount: -result.signingCost,
           createdAt: next.currentDate,
         ),

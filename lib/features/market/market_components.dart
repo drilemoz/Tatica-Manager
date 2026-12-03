@@ -1,7 +1,9 @@
 part of 'market_screen.dart';
 
 class _SearchTab extends ConsumerWidget {
-  const _SearchTab({required this.entries, required this.windowOpen});
+  const _SearchTab({required this.entries, required this.windowOpen, required this.controls});
+
+  final Widget controls;
 
   final List<_MarketEntry> entries;
   final bool windowOpen;
@@ -9,18 +11,21 @@ class _SearchTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final career = ref.watch(gameControllerProvider).career!;
-    if (entries.isEmpty) {
-      return const _EmptyMarketState(
-        icon: Icons.search_off_rounded,
-        title: 'Nenhum jogador encontrado',
-        message: 'Ajuste os filtros para ampliar a busca.',
-      );
-    }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 110),
-      itemCount: entries.length,
+      key: const PageStorageKey('market-results'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+      itemCount: entries.isEmpty ? 2 : entries.length + 1,
       itemBuilder: (context, index) {
-        final entry = entries[index];
+        if (index == 0) { return controls; }
+        if (entries.isEmpty) {
+          return const _EmptyMarketState(
+            icon: Icons.search_off_rounded,
+            title: 'Nenhum jogador encontrado',
+            message: 'Ajuste os filtros para ampliar a busca.',
+          );
+        }
+        final entry = entries[index - 1];
         final report = MarketCareerEngine.reportFor(career, entry.player.id);
         return _MarketPlayerCard(
           entry: entry,
@@ -50,11 +55,11 @@ class _ScoutingTab extends ConsumerWidget {
       return const _EmptyMarketState(
         icon: Icons.visibility_outlined,
         title: 'Nenhum jogador em observação',
-        message: 'Abra um jogador em Buscar e inicie a observação.',
+        message: 'Abra um jogador no Mercado e inicie a observação.',
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 110),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
@@ -114,7 +119,7 @@ class _NegotiationsTabState extends ConsumerState<_NegotiationsTab> {
        (_filter == _NegotiationFilter.active && a.pending) ||
        (_filter == _NegotiationFilter.history && !a.pending))).toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 110),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
       children: [
         Wrap(
           spacing: 6,
@@ -187,9 +192,9 @@ class _NegotiationsTabState extends ConsumerState<_NegotiationsTab> {
                                 .rejectReceivedNegotiation(negotiation.id),
                           )
                       : null,
-              onRevise: negotiation.status == TransferNegotiationStatus.countered
+              onRevise: negotiation.status == TransferNegotiationStatus.countered &&
+                      negotiation.kind != TransferNegotiationKind.loan
                   ? () {
-                      if (negotiation.kind == TransferNegotiationKind.loan) return;
                       if (negotiation.kind ==
                           TransferNegotiationKind.contractRenewal) {
                         _showRenewalNegotiationDialog(
@@ -311,7 +316,7 @@ class _MarketPlayerCard extends StatelessWidget {
                       '${entry.club?.shortName ?? 'Sem clube'} • ${player.primaryPosition.label} • ${player.age} anos • ${player.nationality}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.muted, fontSize: 10),
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12),
                     ),
                     const SizedBox(height: 5),
                     _KnowledgeLine(player: player, report: report),
@@ -321,7 +326,7 @@ class _MarketPlayerCard extends StatelessWidget {
                         '${report!.level.label} • ${report!.daysObserved} dia(s) observado',
                         style: const TextStyle(
                           color: AppColors.green,
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -362,7 +367,7 @@ class _KnowledgeLine extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: level == ScoutingLevel.complete ? AppColors.green : AppColors.muted,
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: FontWeight.w700,
       ),
     );
@@ -441,14 +446,14 @@ class _NegotiationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry?.player.displayName ?? 'Jogador indisponível',
+                      negotiation.playerName ?? entry?.player.displayName ?? 'Jogador indisponível',
                       style: const TextStyle(fontWeight: FontWeight.w900),
                     ),
                     Text(
                       '${negotiation.kind.shortLabel} • ${negotiation.status.label} • $counterpart',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.green, fontSize: 10),
+                      style: const TextStyle(color: AppColors.green, fontSize: 12),
                     ),
                   ],
                 ),
@@ -574,7 +579,7 @@ class _MiniTag extends StatelessWidget {
           color: AppColors.surfaceRaised,
           borderRadius: BorderRadius.circular(9),
         ),
-        child: Text(text, style: const TextStyle(fontSize: 10)),
+        child: Text(text, style: const TextStyle(fontSize: 12)),
       );
 }
 
@@ -624,7 +629,8 @@ class _EmptyMarketState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
+        child: SingleChildScrollView(
+          child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -640,6 +646,7 @@ class _EmptyMarketState extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       );
 }
