@@ -61,9 +61,9 @@ jobs:
           cache: true
           pub-cache: true
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
+      - name: Configurar e validar SDK Android 36
+        shell: bash
+        run: bash tool/setup_android_sdk.sh
 
       - name: Validar plataforma Android versionada
         shell: bash
@@ -119,12 +119,6 @@ jobs:
           fi
           printf '%s' "$TATICA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tatica-manager-release.jks"
           test -s "$RUNNER_TEMP/tatica-manager-release.jks"
-
-      - name: Instalar SDK Android 36
-        shell: bash
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
 
       - name: Gerar APK release por arquitetura e universal
         env:

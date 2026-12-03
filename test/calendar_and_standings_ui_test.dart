@@ -89,9 +89,12 @@ void main() {
 
     expect(news, contains('class HomeQuickAccess'));
     expect(news, contains('constraints.maxWidth >= 300'));
-    expect(news, contains('height: 72'));
-    expect(news, contains('width: 82'));
-    expect(news, contains('size: 28'));
+    expect(news, contains('height: 82'));
+    expect(news, contains('width: 88'));
+    expect(news, contains('size: 30'));
+    final quickAccess = home.substring(home.indexOf('HomeQuickAccess('), home.indexOf('HomeNextMatchCard('));
+    expect(RegExp(r'HomeQuickAccessItem\(').allMatches(quickAccess).length, 5);
+    expect(quickAccess, isNot(contains("label: 'Elenco'")));
     expect(news, contains('item.label.toUpperCase()'));
     expect(news, contains('Icons.article_outlined'));
     expect(news, contains('final bool showDot'));

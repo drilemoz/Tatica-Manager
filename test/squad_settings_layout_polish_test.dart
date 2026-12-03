@@ -11,7 +11,7 @@ void main() {
     expect(source, contains('EdgeInsets.fromLTRB(14, 12, 14, 20)'));
     expect(source, isNot(contains('EdgeInsets.fromLTRB(14, 12, 14, 96)')));
     expect(source, contains('dense: true'));
-    expect(source, contains('minTileHeight: 52'));
+    expect(source, contains('minTileHeight: 68'));
   });
 
   test('elenco agrupa posições e mantém os controles existentes', () {

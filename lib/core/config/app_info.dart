@@ -7,11 +7,20 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.150';
+  static const String version = '0.1.1.151';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(
+      version: '0.1.1.151',
+      title: 'Correção da geração de APK',
+      changes: [
+        'Usa as ferramentas Android SDK do runner sem o pacote obsoleto tools.',
+        'Valida Android 36 e Build Tools antes da compilação.',
+        'Atualiza os testes de interface para refletir os ajustes da versão anterior.',
+      ],
+    ),
     ReleaseNote(
       version: '0.1.1.150',
       title: 'Interface e geração de APK',
@@ -28,15 +37,6 @@ abstract final class AppInfo {
         'Nova identidade Android e SDK 36.',
         'APKs por arquitetura e publicação no GitHub Releases.',
         'Central de atualizações com download e verificação de integridade.',
-      ],
-    ),
-    ReleaseNote(
-      version: '0.1.1.148',
-      title: 'Locução oficial sem fallback',
-      changes: [
-        'Remove o fallback para a voz TTS antiga do Android nos eventos da partida.',
-        'Converte as 15 locuções oficiais para WAV PCM 48 kHz estéreo para maior compatibilidade.',
-        'Se uma locução oficial falhar, o evento fica sem voz em vez de usar uma voz diferente.',
       ],
     ),
   ];

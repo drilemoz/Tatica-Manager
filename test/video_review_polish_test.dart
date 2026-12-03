@@ -62,8 +62,8 @@ void main() {
     expect(prioritySection, isNot(contains('child: Column(\n                children')));
     expect(more, contains('dense: true'));
     expect(more, contains('visualDensity: VisualDensity.compact'));
-    expect(more, contains('minTileHeight: 52'));
-    expect(more, contains('width: 36, height: 36'));
+    expect(more, contains('minTileHeight: 68'));
+    expect(more, contains('width: 42, height: 42'));
     expect(more, contains('EdgeInsets.fromLTRB(14, 12, 14, 20)'));
   });
 }

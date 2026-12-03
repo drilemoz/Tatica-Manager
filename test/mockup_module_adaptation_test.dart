@@ -30,7 +30,7 @@ void main() {
     expect(source, isNot(contains('ListView')));
   });
 
-  test('escalação compartilha o campo compacto e não rola verticalmente', () {
+  test('escalação ocupa a altura disponível e não rola verticalmente', () {
     final source =
         File('lib/features/lineup/lineup_screen.dart').readAsStringSync();
 
@@ -39,12 +39,14 @@ void main() {
     expect(source, contains('CompactFormationPitch'));
     expect(source, contains('LineupCandidateSheet'));
     expect(source, contains('_BenchPager'));
-    expect(source, contains('BoxFit.scaleDown'));
+    expect(source, contains('Expanded('));
+    expect(source, isNot(contains('height: 710')));
+    expect(source, isNot(contains('FittedBox(')));
     expect(source, isNot(contains('CustomScrollView')));
     expect(source, isNot(contains('ListView')));
   });
 
-  test('configurações compactas preservam áudio, velocidade e bola', () {
+  test('configurações com rolagem preservam áudio, velocidade e bola', () {
     final settings =
         File('lib/features/settings/settings_screen.dart').readAsStringSync();
     final match = File('lib/features/match/match_screen.dart').readAsStringSync();
@@ -53,7 +55,9 @@ void main() {
     expect(settings, contains("title: 'Velocidade da partida'"));
     expect(settings, contains('MatchBallPicker('));
     expect(settings, contains('AudioSettingsScreen'));
-    expect(settings, isNot(contains('body: ListView')));
+    expect(settings, contains('body: ListView'));
+    expect(settings, isNot(contains('height: 756')));
+    expect(settings, contains('fontSize: 13'));
     expect(match, contains('100 * settings.matchSpeed'));
   });
 }

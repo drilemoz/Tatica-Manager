@@ -4,8 +4,8 @@ Reconstrução do Tática Manager em Flutter + Dart, com foco mobile-first, modo
 
 Repositório oficial: https://github.com/adriedsonlemoz/Tatica-Manager
 
-**Release atual:** `0.1.1.150`
-**Android versionCode:** `151`
+**Release atual:** `0.1.1.151`
+**Android versionCode:** `152`
 
 ## Fonte oficial de versão
 
@@ -13,15 +13,21 @@ A versão visível da release é definida pelo arquivo `VERSION`. O `tool/versio
 
 Arquivos de identificação/versionamento incluídos no projeto:
 
-- `VERSION` — fonte canônica da versão visível (`0.1.1.150`);
+- `VERSION` — fonte canônica da versão visível (`0.1.1.151`);
 - `app.json` — identidade externa do aplicativo;
-- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+151`);
-- Android — plataforma versionada no repositório, com `versionName 0.1.1.150` e `versionCode 151`;
+- `pubspec.yaml` — manifesto Flutter, com versão SemVer compatível (`0.1.1+152`);
+- Android — plataforma versionada no repositório, com `versionName 0.1.1.151` e `versionCode 152`;
 - iOS — catálogo `AppIcon.appiconset` com todos os tamanhos já versionado; a estrutura Xcode completa será sincronizada quando a plataforma iOS for adicionada;
 - GitHub Actions — valida a versão embutida no APK antes de publicar o Artifact.
 
-> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.150`, o pubspec é `0.1.1+151`; a próxima entrega normalmente será `0.1.1.151`.
+> O Flutter/Dart usa SemVer no `pubspec.yaml`. O quarto componente da release visível permanece em `VERSION`, enquanto o número após `+` é usado como build/versionCode Android. Para `0.1.1.151`, o pubspec é `0.1.1+152`; a próxima entrega normalmente será `0.1.1.152`.
 
+
+## Correção do workflow 105 — 0.1.1.151
+
+- Remove `android-actions/setup-android@v3`, que tenta instalar o pacote legado `tools`.
+- Usa `tool/setup_android_sdk.sh` para localizar e validar o SDK instalado e instalar apenas os componentes necessários, quando ausentes.
+- Sincroniza testes de interface com os ajustes da 0.1.1.150.
 
 ## Interface e correção do workflow — 0.1.1.150
 
