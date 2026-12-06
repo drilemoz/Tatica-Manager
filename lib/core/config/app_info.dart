@@ -7,11 +7,16 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.198';
+  static const String version = '0.1.1.199';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(version: '0.1.1.199', title: 'Correção de leitura SQLite', changes: [
+      'Leitura de pacotes e saves grandes em blocos limitados de 128 KiB.',
+      'Preservados banco, personalizações e formatos de save; nova tentativa na criação de carreira.',
+      'SQL verificado localmente; CI e Android pendentes.',
+    ]),
     ReleaseNote(version: '0.1.1.198', title: 'Correção do CI 118', changes: [
       'Atualizado teste do resumo de carreira para o motor de competições atual.',
       'CI anterior: análise sem avisos e 478 testes aprovados.',

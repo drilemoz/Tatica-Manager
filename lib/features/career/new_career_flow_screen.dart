@@ -102,13 +102,21 @@ class _NewCareerFlowScreenState extends ConsumerState<NewCareerFlowScreen> {
             Expanded(
               flex: _step == 0 ? 1 : 2,
               child: FilledButton.icon(
-                onPressed: hub.loading ? null : _next,
+                onPressed: hub.loading
+                    ? null
+                    : _clubIdentityPack != null
+                        ? _next
+                        : _clubIdentityError != null
+                            ? _loadClubIdentityPack
+                            : null,
                 icon: Icon(
                   _step == 5
                       ? Icons.sports_soccer_rounded
                       : Icons.arrow_forward_rounded,
                 ),
-                label: Text(_step == 5 ? 'Começar carreira' : 'Continuar'),
+                label: Text(_clubIdentityError != null
+                    ? 'Tentar novamente'
+                    : _step == 5 ? 'Começar carreira' : 'Continuar'),
               ),
             ),
           ],
@@ -213,6 +221,10 @@ class _NewCareerFlowScreenState extends ConsumerState<NewCareerFlowScreen> {
   }
 
   Future<void> _loadClubIdentityPack() async {
+    if (!mounted) return;
+    if (_clubIdentityError != null) {
+      setState(() => _clubIdentityError = null);
+    }
     try {
       final pack = await ref
           .read(careerControllerProvider.notifier)

@@ -14,6 +14,7 @@ import '../../game/competition/promotion_group_engine.dart';
 import '../../game/reward/reward_calculator.dart';
 import '../save/career_repository.dart';
 import '../save/reward_repository.dart';
+import 'sqlite_large_text_reader.dart';
 
 class SqliteCareerRepository implements CareerRepository, RewardRepository {
   Database? _database;
@@ -175,11 +176,14 @@ class SqliteCareerRepository implements CareerRepository, RewardRepository {
       await db.execute('ALTER TABLE career_saves ADD COLUMN $definition');
     }
 
-    final rows = await db.query('career_saves', columns: ['id', 'payload']);
+    final rows = await db.query('career_saves', columns: ['id']);
     for (final row in rows) {
-      final payload = row['payload'] as String?;
       final id = row['id'] as String?;
-      if (id == null || payload == null || payload.isEmpty) continue;
+      if (id == null) continue;
+      final payload = await SqliteLargeTextReader.read(
+        db, SqliteLargeTextField.careerPayload, id,
+      );
+      if (payload == null || payload.isEmpty) continue;
       try {
         final career = CareerState.fromJson(
           jsonDecode(payload) as Map<String, dynamic>,
@@ -198,12 +202,18 @@ class SqliteCareerRepository implements CareerRepository, RewardRepository {
   }
 
   static Future<void> _migrateV1ToV2(Database db) async {
-    final legacyRows = await db.query('career_saves');
+    final legacyRows = await db.query(
+      'career_saves', columns: ['id', 'updated_at'],
+    );
     await db.execute('ALTER TABLE career_saves RENAME TO career_saves_legacy');
     await _createSchema(db);
 
     for (final row in legacyRows) {
-      final payload = row['payload'] as String?;
+      final id = row['id'];
+      if (id == null) continue;
+      final payload = await SqliteLargeTextReader.read(
+        db, SqliteLargeTextField.legacyCareerPayload, id,
+      );
       if (payload == null || payload.isEmpty) continue;
       try {
         final decoded = jsonDecode(payload) as Map<String, dynamic>;
@@ -382,14 +392,11 @@ class SqliteCareerRepository implements CareerRepository, RewardRepository {
 
   @override
   Future<CareerState?> load(String careerId) async {
-    final rows = await (await _db()).query(
-      'career_saves',
-      where: 'id = ?',
-      whereArgs: [careerId],
-      limit: 1,
+    final payload = await (await _db()).transaction(
+      (transaction) => SqliteLargeTextReader.read(
+        transaction, SqliteLargeTextField.careerPayload, careerId,
+      ),
     );
-    if (rows.isEmpty) return null;
-    final payload = rows.first['payload'] as String?;
     if (payload == null || payload.isEmpty) return null;
     final career = CareerState.fromJson(jsonDecode(payload) as Map<String, dynamic>);
     if (!career.fixtures.any((fixture) => fixture.competitionId == 'br-series-c' || fixture.stageId == DivisionProgressionEngine.playoffStage || fixture.stageId == PromotionGroupEngine.groupStage || fixture.stageId == PromotionGroupEngine.finalStage)) {
@@ -445,15 +452,7 @@ class SqliteCareerRepository implements CareerRepository, RewardRepository {
 
   @override
   Future<ClubIdentityPack?> loadDefaultClubIdentityPack() async {
-    final rows = await (await _db()).query(
-      'app_meta',
-      columns: ['value'],
-      where: 'key = ?',
-      whereArgs: ['default_club_identity_pack'],
-      limit: 1,
-    );
-    if (rows.isEmpty) return null;
-    final value = rows.first['value'] as String?;
+    final value = await loadAppValue('default_club_identity_pack');
     if (value == null || value.trim().isEmpty) return null;
     try {
       return ClubIdentityPack.decode(value);
@@ -464,15 +463,11 @@ class SqliteCareerRepository implements CareerRepository, RewardRepository {
 
   @override
   Future<String?> loadAppValue(String key) async {
-    final rows = await (await _db()).query(
-      'app_meta',
-      columns: ['value'],
-      where: 'key = ?',
-      whereArgs: [key],
-      limit: 1,
+    final value = await (await _db()).transaction(
+      (transaction) => SqliteLargeTextReader.read(
+        transaction, SqliteLargeTextField.appValue, key,
+      ),
     );
-    if (rows.isEmpty) return null;
-    final value = rows.first['value'] as String?;
     return value?.trim().isNotEmpty == true ? value : null;
   }
 
