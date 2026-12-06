@@ -1,3 +1,4 @@
+import '../../game/competition/national_cup_qualification.dart';
 import '../league/standing.dart';
 import '../player/player.dart';
 
@@ -99,6 +100,7 @@ class CompetitionSeasonState {
     this.standings = const [],
     this.playerStats = const {},
     this.playerDiscipline = const {},
+    this.nationalCupQualification,
     this.stages = const [],
     this.stageId = 'main',
     this.stageIndex = 0,
@@ -111,6 +113,7 @@ class CompetitionSeasonState {
   final List<Standing> standings;
   final Map<String, PlayerSeasonStats> playerStats;
   final Map<String, PlayerDiscipline> playerDiscipline;
+  final NationalCupQualification? nationalCupQualification;
   final List<CompetitionStageState> stages;
 
   /// Identificador genérico da fase. A liga atual usa `main`; futuros grupos
@@ -136,6 +139,7 @@ class CompetitionSeasonState {
     List<Standing>? standings,
     Map<String, PlayerSeasonStats>? playerStats,
     Map<String, PlayerDiscipline>? playerDiscipline,
+    NationalCupQualification? nationalCupQualification,
     List<CompetitionStageState>? stages,
     String? stageId,
     int? stageIndex,
@@ -148,6 +152,7 @@ class CompetitionSeasonState {
         standings: standings ?? this.standings,
         playerStats: playerStats ?? this.playerStats,
         playerDiscipline: playerDiscipline ?? this.playerDiscipline,
+        nationalCupQualification: nationalCupQualification ?? this.nationalCupQualification,
         stages: stages ?? this.stages,
         stageId: stageId ?? this.stageId,
         stageIndex: stageIndex ?? this.stageIndex,
@@ -163,6 +168,7 @@ class CompetitionSeasonState {
           for (final entry in playerStats.entries)
             entry.key: entry.value.toJson(),
         },
+        if (nationalCupQualification != null) 'nationalCupQualification': nationalCupQualification!.toJson(),
         'playerDiscipline': {
           for (final entry in playerDiscipline.entries)
             entry.key: entry.value.toJson(),
@@ -213,6 +219,8 @@ class CompetitionSeasonState {
           .toList(growable: false),
       playerStats: playerStats,
       playerDiscipline: playerDiscipline,
+      nationalCupQualification: json['nationalCupQualification'] is Map
+          ? NationalCupQualification.fromJson(Map<String, dynamic>.from(json['nationalCupQualification'] as Map)) : null,
       stages: ((json['stages'] as List?) ?? const [])
           .whereType<Map>()
           .map((item) => CompetitionStageState.fromJson(

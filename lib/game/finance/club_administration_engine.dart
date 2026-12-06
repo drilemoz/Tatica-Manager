@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../../data/competition_catalog.dart';
+
 import '../../domain/club/club.dart';
 import '../../domain/finance/club_administration.dart';
 import '../../domain/finance/finance.dart';
@@ -29,7 +31,7 @@ abstract final class ClubAdministrationEngine {
         administration.budgetPlan.season != state.season ||
         administration.budgetPlan.clubId != state.userClubId) {
       administration = administration.copyWith(
-        budgetPlan: _defaultBudgetPlan(club, state.season),
+        budgetPlan: _defaultBudgetPlan(club, state.season, state.primaryCompetitionId),
         sponsorshipProposals:
             clubChanged ? const [] : administration.sponsorshipProposals,
       );
@@ -39,6 +41,7 @@ abstract final class ClubAdministrationEngine {
       final legacyContracts = SponsorshipEngine.defaultContracts(
         club,
         season: state.season,
+        competitionId: state.primaryCompetitionId,
       ).where((contract) => contract.type != SponsorshipType.stadium).toList();
       club = club.copyWith(sponsorships: legacyContracts);
     }
@@ -119,6 +122,23 @@ abstract final class ClubAdministrationEngine {
       ),
       message: 'Orçamentos departamentais atualizados.',
     );
+  }
+
+  /// Aplica a política de início de exercício sem criar dinheiro nem cancelar
+  /// propostas em aberto. A diretoria ainda pode redistribuir verbas depois.
+  static CareerState applySeasonTransferLimits(CareerState state) {
+    final clubs = state.clubs.map((club) {
+      final economy = CompetitionCatalog.economyFor(
+        state.nationalLeagueIdForClub(club.id),
+      );
+      if (economy.transferCashPercent >= 100) return club;
+      final committed = min(max(0, club.transferBudget),
+          MarketCareerEngine.reservedTransferBudget(state, club.id));
+      final free = max(0, MarketCareerEngine.availableCash(state, club.id));
+      final limit = committed + free * economy.transferCashPercent ~/ 100;
+      return club.copyWith(transferBudget: min(max(0, club.transferBudget), limit));
+    }).toList(growable: false);
+    return state.copyWith(clubs: clubs);
   }
 
   static int availableFor(CareerState state, ClubDepartment department) {
@@ -519,14 +539,15 @@ abstract final class ClubAdministrationEngine {
         : state;
   }
 
-  static ClubBudgetPlan _defaultBudgetPlan(Club club, int season) {
+  static ClubBudgetPlan _defaultBudgetPlan(Club club, int season, String competitionId) {
+    final economy = CompetitionCatalog.economyFor(competitionId);
     final total = max(0, club.money);
     final transfer = min(total, max(0, club.transferBudget));
     final remaining = max(0, total - transfer);
-    final payroll = (remaining * .34).round();
-    final stadium = (remaining * .22).round();
-    final youth = (remaining * .14).round();
-    final infrastructure = (remaining * .12).round();
+    final payroll = remaining * economy.payrollPercent ~/ 100;
+    final stadium = remaining * economy.stadiumPercent ~/ 100;
+    final youth = remaining * economy.youthPercent ~/ 100;
+    final infrastructure = remaining * economy.infrastructurePercent ~/ 100;
     final operations =
         max(0, remaining - payroll - stadium - youth - infrastructure);
     return ClubBudgetPlan(
@@ -549,6 +570,7 @@ abstract final class ClubAdministrationEngine {
     SponsorshipType type,
   ) {
     final reputation = club.reputation.clamp(1, 100).toInt();
+    final economy = CompetitionCatalog.economyFor(state.primaryCompetitionId);
     final base = 900000 + reputation * 43000;
     final multiplier = switch (type) {
       SponsorshipType.main => 2.1,
@@ -569,9 +591,9 @@ abstract final class ClubAdministrationEngine {
       id: '${club.id}-${state.season}-${type.name}',
       sponsorName: sponsorName,
       type: type,
-      annualValue: (base * multiplier).round(),
+      annualValue: economy.sponsorValue((base * multiplier).round()),
       durationSeasons: type == SponsorshipType.kit ? 3 : 2,
-      performanceBonus: (base * .18).round(),
+      performanceBonus: economy.sponsorValue((base * .18).round()),
       objective: objective,
       conditions:
           'Receita dividida pelas ${state.totalUserRounds} rodadas; bônus integral da parcela no G4, 45% do 5º ao 10º e zero nas demais posições.',

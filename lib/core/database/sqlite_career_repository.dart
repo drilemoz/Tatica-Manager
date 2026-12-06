@@ -8,7 +8,9 @@ import '../../domain/club/club.dart';
 import '../../domain/club/club_identity.dart';
 import '../../domain/reward/reward_models.dart';
 import '../../domain/season/career_state.dart';
-import '../../game/league/league_engine.dart';
+import '../../game/competition/competition_state_engine.dart';
+import '../../game/competition/division_progression_engine.dart';
+import '../../game/competition/promotion_group_engine.dart';
 import '../../game/reward/reward_calculator.dart';
 import '../save/career_repository.dart';
 import '../save/reward_repository.dart';
@@ -295,10 +297,11 @@ class SqliteCareerRepository implements CareerRepository, RewardRepository {
 
   static Map<String, Object?> _summaryValues(CareerState career) {
     final userClub = career.userClub;
-    final standings = LeagueEngine.rebuildStandings(
-      career.clubsForPrimaryCompetition(),
-      career.primaryCompetitionFixtures,
-    );
+    final standings = CompetitionStateEngine.rebuild(
+      state: career.competitionStateFor(career.primaryCompetitionId),
+      clubs: career.clubsForPrimaryCompetition(),
+      fixtures: career.primaryCompetitionFixtures,
+    ).standings;
     final standingIndex = standings.indexWhere(
       (standing) => standing.clubId == career.userClubId,
     );
@@ -388,7 +391,17 @@ class SqliteCareerRepository implements CareerRepository, RewardRepository {
     if (rows.isEmpty) return null;
     final payload = rows.first['payload'] as String?;
     if (payload == null || payload.isEmpty) return null;
-    return CareerState.fromJson(jsonDecode(payload) as Map<String, dynamic>);
+    final career = CareerState.fromJson(jsonDecode(payload) as Map<String, dynamic>);
+    if (!career.fixtures.any((fixture) => fixture.competitionId == 'br-series-c' || fixture.stageId == DivisionProgressionEngine.playoffStage || fixture.stageId == PromotionGroupEngine.groupStage || fixture.stageId == PromotionGroupEngine.finalStage)) {
+      return career;
+    }
+    // Correct derived standings from older saves without rewriting results,
+    // finances, or the database schema.
+    return career.copyWith(competitionStates: CompetitionStateEngine.rebuildAll(
+      states: career.competitionStates,
+      clubs: career.clubs,
+      fixtures: career.fixtures,
+    ));
   }
 
   @override

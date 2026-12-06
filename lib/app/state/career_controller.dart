@@ -189,6 +189,9 @@ class CareerController extends Notifier<CareerHubState> {
       final defaultSettings = AppPreferences.decodeGameSettings(
         await repository.loadAppValue(AppPreferences.defaultGameSettingsKey),
       );
+      if (config.experimentalNationalCup && !NewCareerConfig.nationalCupTestBuild) {
+        throw StateError('Copa experimental indisponível nesta compilação.');
+      }
       final career = CareerFactory.create(
         careerId: careerId,
         careerName: config.careerName.trim(),
@@ -200,6 +203,7 @@ class CareerController extends Notifier<CareerHubState> {
         clubIdentityPack: defaultClubPack,
         clubIdentityPackIsValidated: true,
         leagueSetup: config.leagueSetup,
+        experimentalNationalCup: config.experimentalNationalCup,
         settings: defaultSettings.copyWith(
           matchDurationMinutes: config.matchDuration.minutes,
         ),
@@ -271,7 +275,7 @@ class CareerController extends Notifier<CareerHubState> {
     if (careerId == null) {
       final stored = await repository.loadDefaultClubIdentityPack();
       if (stored == null) return ClubIdentityEngine.defaultPack();
-      return ClubIdentityEngine.normalizeAndValidatePack(stored);
+      return ClubIdentityEngine.upgradeStoredDefaultPack(stored);
     }
 
     final loaded = await repository.load(careerId);

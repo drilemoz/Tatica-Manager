@@ -59,7 +59,7 @@ abstract final class MatchEngine {
       MatchStrengthCalculator.calculate(awayAssignments, awayTactic),
       awayManagerOverall,
     );
-    final homeAdvantage =
+    final homeAdvantage = fixture.neutralVenue ? 1.0 :
         (1.08 + home.fanBase * .10 - away.fanBase * .04)
             .clamp(1.04, 1.25)
             .toDouble();

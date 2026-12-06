@@ -26,7 +26,49 @@ abstract final class ManagerFactory {
     'Márcio Gouveia',
     'Daniel Vilela',
     'Gustavo Lacerda',
+    'Mateus Andrade',
+    'Henrique Prado',
+    'Roberto Nunes',
+    'João Vidal',
+    'Felipe Barros',
+    'Alex Martins',
+    'Sérgio Lins',
+    'Vitor Campos',
+    'Ricardo Lopes',
+    'Anderson Pires',
+    'Maurício Neves',
+    'Cláudio Ramos',
+    'Guilherme Reis',
+    'Fernando Duarte',
+    'Otávio Costa',
+    'Hugo Batista',
+    'Samuel Rocha',
+    'Leonardo Dias',
+    'Igor Freitas',
+    'Marcelo Brito',
+    'Danilo Peixoto',
+    'Hélio Brandão',
+    'Júlio Noronha',
+    'César Abreu',
+    'Artur Salgado',
+    'Rogério Pontes',
+    'Nivaldo Pacheco',
+    'Breno Mendonça',
+    'Robson Caldas',
+    'Davi Macedo',
+    'Flávio Miranda',
+    'Emerson Pinho',
+    'Adriano Lobo',
+    'Nelson Machado',
+    'Elias Silveira',
+    'Renan Torres',
+    'Lúcio Assis',
+    'Mauro Teixeira',
+    'Cristiano Rios',
+    'Afonso Borges',
   ];
+
+  static const _regionalSurnames = ['Alvarenga', 'Bittencourt', 'Cerqueira', 'Domingues', 'Escobar', 'Figueiredo', 'Gusmão', 'Holanda'];
 
   static const _birthplaces = <(String city, String state)>[
     ('São Paulo', 'SP'),
@@ -75,7 +117,10 @@ abstract final class ManagerFactory {
     final age = 36 + (index % 22);
     return ManagerProfile(
       id: 'manager-$clubId',
-      displayName: _names[index % _names.length],
+      displayName: clubId.startsWith('br-club-') && index >= 60 && index < 156
+          ? '${_names[(index - 60) % 12].split(' ').first} ${_regionalSurnames[(index - 60) ~/ 12]}'
+          : _names[clubId.startsWith('br-club-') && index >= 40 && index < 60
+              ? index : index % 40],
       nationality: 'Brasil',
       ageAtStart: age,
       careerStartSeason: season,

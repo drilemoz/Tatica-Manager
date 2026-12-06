@@ -26,15 +26,33 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
     }
   }
 
-  Future<void> _importBundledPack() async {
+  Future<void> _importBundledPack(String fileName, {List<String> additionalFiles = const [], String? combinedName}) async {
     if (!widget.editsDefaultPack || _pack == null || _saving) return;
     try {
-      final data = await rootBundle.load('assets/data/brasileirao_2026.tmpack');
+      final data = await rootBundle.load('assets/data/$fileName');
       if (!mounted) return;
-      final decoded = ClubPackImporter.decodeBytes(
+      var decoded = ClubPackImporter.decodeBytes(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-        fileName: 'brasileirao_2026.tmpack',
+        fileName: fileName,
       );
+      if (additionalFiles.isNotEmpty) {
+        final clubs = [...decoded.clubs];
+        for (final additionalFile in additionalFiles) {
+          final additionalData = await rootBundle.load('assets/data/$additionalFile');
+          if (!mounted) return;
+          final additional = ClubPackImporter.decodeBytes(
+            additionalData.buffer.asUint8List(additionalData.offsetInBytes, additionalData.lengthInBytes),
+            fileName: additionalFile,
+          );
+          clubs.addAll(additional.clubs);
+        }
+        decoded = ClubIdentityPack(
+          name: combinedName ?? 'Brasil 2026 — divisões selecionadas',
+          author: decoded.author,
+          clubs: clubs,
+          freeAgents: decoded.freeAgents,
+        );
+      }
       await _previewImportedPack(decoded);
     } catch (error, stack) {
       await DiagnosticService.instance.record(
@@ -48,11 +66,13 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
 
   Future<void> _previewImportedPack(ClubIdentityPack decoded) async {
     if (!mounted || _pack == null) return;
-    final normalized = ClubIdentityEngine.normalizeAndValidatePack(
-      decoded,
-      expectedIds: _pack!.clubs.map((item) => item.clubId),
-      fallbackPack: _pack,
-    );
+    final normalized = widget.editsDefaultPack
+        ? ClubIdentityEngine.mergeDivisionPack(_pack!, decoded)
+        : ClubIdentityEngine.normalizeAndValidatePack(
+            decoded,
+            expectedIds: _pack!.clubs.map((item) => item.clubId),
+            fallbackPack: _pack,
+          );
     if (!widget.editsDefaultPack) {
       final currentIds = _allPlayerIds(_pack!);
       final importedIds = _allPlayerIds(normalized);
@@ -63,7 +83,9 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
       }
     }
     if (!mounted) return;
-    final confirmed = await _confirmFullPackImport(normalized);
+    final partial = decoded.clubs.length < normalized.clubs.length;
+    final confirmed = await _confirmFullPackImport(normalized,
+        importName: decoded.name, importedCount: decoded.clubs.length, partial: partial);
     if (confirmed != true || !mounted) return;
     _updateEditorState(() {
       _pack = normalized;
@@ -75,11 +97,15 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
     await showEditorNotice(
       context,
       title: 'Pacote carregado',
-      message: '“${normalized.name}” está pronto para revisão. Foram carregados ${normalized.clubs.length} clubes, $playerCount jogadores, ${normalized.managers?.length ?? 0} técnicos e $logoCount escudos. Toque em Salvar alterações quando terminar.',
+      message: '“${decoded.name}” está pronto para revisão. Foram carregados ${normalized.clubs.length} clubes, $playerCount jogadores, ${normalized.managers?.length ?? 0} técnicos e $logoCount escudos. Toque em Salvar alterações quando terminar.',
     );
   }
 
-  Future<bool?> _confirmFullPackImport(ClubIdentityPack pack) {
+  Future<bool?> _confirmFullPackImport(ClubIdentityPack pack, {
+    required String importName,
+    required int importedCount,
+    required bool partial,
+  }) {
     final playerCount = _allPlayerIds(pack).length;
     final logoCount = pack.clubs.where((club) => club.iconBase64?.isNotEmpty == true).length;
     final managerCount = pack.managers?.length ?? 0;
@@ -89,14 +115,14 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
         insetPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 20),
         contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         icon: const Icon(Icons.inventory_2_rounded, color: AppColors.green, size: 40),
-        title: const Text('Importar pacote completo'),
+        title: Text(partial ? 'Importar divisão' : 'Importar pacote completo'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(pack.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              Text(importName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
               if (pack.author?.isNotEmpty == true)
                 Text('Por ${pack.author}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
               const SizedBox(height: 10),
@@ -108,7 +134,8 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
                 ),
                 child: Column(
                   children: [
-                    _PackSummaryRow(icon: Icons.shield_outlined, label: 'Clubes', value: '${pack.clubs.length}'),
+                    _PackSummaryRow(icon: Icons.shield_outlined, label: 'Clubes no arquivo', value: '$importedCount'),
+                    _PackSummaryRow(icon: Icons.shield_outlined, label: 'Clubes após importar', value: '${pack.clubs.length}'),
                     _PackSummaryRow(icon: Icons.groups_2_outlined, label: 'Jogadores', value: '$playerCount'),
                     _PackSummaryRow(icon: Icons.sports_rounded, label: 'Técnicos', value: '$managerCount'),
                     _PackSummaryRow(icon: Icons.image_outlined, label: 'Escudos', value: '$logoCount'),
@@ -117,7 +144,7 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
               ),
               const SizedBox(height: 9),
               const Text(
-                'Os dados serão preparados para revisão. Nada é gravado até você tocar em Salvar alterações. IDs internos permanentes são preservados.',
+                'Os dados serão preparados para revisão. Nada é gravado até você tocar em Salvar alterações. IDs internos permanentes são preservados. Pacotes de uma divisão mantêm os outros clubes e os jogadores livres.',
                 style: TextStyle(color: AppColors.muted, height: 1.35, fontSize: 12.5),
               ),
             ],
@@ -252,6 +279,22 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
     );
   }
 
+  Future<void> _restoreDivisionNames(CompetitionSeries series) async {
+    if (_pack == null || !widget.editsDefaultPack) return;
+    try {
+      final seeds = clubSeeds.where((seed) => series.clubIds.contains(seed.id));
+      await _previewImportedPack(ClubIdentityPack(
+        name: 'Nomes genéricos — ${series.name}',
+        clubs: seeds.map((seed) => seed.identity).toList(),
+      ));
+    } catch (error, stack) {
+      await DiagnosticService.instance.record('EDITOR_RESTORE_NAMES_ERROR', error,
+          stack, 'Falha ao restaurar nomes da divisão.');
+      if (!mounted) return;
+      _updateEditorState(() => _error = _ClubEditorScreenState._friendlyError(error));
+    }
+  }
+
   Future<void> _restoreDefaults() async {
     final confirmed = await showEditorConfirmation(
       context,
@@ -264,7 +307,7 @@ extension _ClubEditorImportActions on _ClubEditorScreenState {
     if (!confirmed || !mounted) return;
     try {
       final defaults = ClubIdentityEngine.normalizeAndValidatePack(
-        ClubIdentityEngine.defaultPack(),
+        ClubIdentityEngine.defaultPackFor(_pack!.clubs.map((item) => item.clubId)),
         expectedIds: _pack!.clubs.map((item) => item.clubId),
       );
       if (!widget.editsDefaultPack) {

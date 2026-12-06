@@ -10,6 +10,7 @@ import '../../app/widgets/common.dart';
 import '../../core/diagnostics/diagnostic_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/competition_catalog.dart';
+import '../../data/club_seed.dart';
 import '../../domain/career/manager_profile.dart';
 import '../../domain/club/club.dart';
 import '../../domain/club/club_identity.dart';
@@ -54,6 +55,7 @@ class _ClubEditorScreenState extends ConsumerState<ClubEditorScreen> {
   String? _error;
   bool _dirty = false;
   CompetitionBrowserLevel _browserLevel = CompetitionBrowserLevel.country;
+  String _editorSeriesId = 'br-series-a';
 
   static const _logoPackTypes = XTypeGroup(
     label: 'Pack de escudos Tática Manager',
@@ -222,13 +224,61 @@ class _ClubEditorScreenState extends ConsumerState<ClubEditorScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: _saving ? null : _ClubEditorImportActions(this)._importBundledPack,
+                    onPressed: _saving ? null : () => _ClubEditorImportActions(this)._importBundledPack('brasileirao_2026.tmpack'),
                     icon: const Icon(Icons.sports_soccer_rounded),
-                    label: const Text('Importar Brasileirão 2026'),
+                    label: const Text('Importar Série A 2026'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _ClubEditorImportActions(this)._importBundledPack('brasileirao_serie_b_2026.tmpack'),
+                    icon: const Icon(Icons.sports_soccer_rounded),
+                    label: const Text('Importar nomes da Série B 2026'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _ClubEditorImportActions(this)._importBundledPack('brasileirao_2026.tmpack', additionalFiles: const ['brasileirao_serie_b_2026.tmpack'], combinedName: 'Brasil 2026 — Séries A e B'),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('Importar Séries A e B 2026'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _ClubEditorImportActions(this)._importBundledPack('brasileirao_serie_c_2026.tmpack'),
+                    icon: const Icon(Icons.sports_soccer_rounded),
+                    label: const Text('Importar nomes da Série C 2026'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _ClubEditorImportActions(this)._importBundledPack('brasileirao_2026.tmpack', additionalFiles: const ['brasileirao_serie_b_2026.tmpack', 'brasileirao_serie_c_2026.tmpack'], combinedName: 'Brasil 2026 — Séries A, B e C'),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('Importar Séries A, B e C 2026'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _ClubEditorImportActions(this)._importBundledPack('brasileirao_serie_d_2026.tmpack'),
+                    icon: const Icon(Icons.sports_soccer_rounded),
+                    label: const Text('Importar nomes da Série D 2026'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _ClubEditorImportActions(this)._importBundledPack('brasileirao_2026.tmpack', additionalFiles: const ['brasileirao_serie_b_2026.tmpack', 'brasileirao_serie_c_2026.tmpack', 'brasileirao_serie_d_2026.tmpack'], combinedName: 'Brasil 2026 — Séries A, B, C e D'),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('Importar Séries A, B, C e D 2026'),
                   ),
                 ),
                 const Text(
-                  'Base comunitária experimental: nomes e elencos, atributos simulados. Opcional, para novas carreiras.',
+                  'Bases opcionais. Série A: nomes e elencos. Séries B, C e D: nomes de clubes, jogadores fictícios. Série D em preparação.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
               ],
@@ -279,7 +329,7 @@ class _ClubEditorScreenState extends ConsumerState<ClubEditorScreen> {
           level: _browserLevel,
           country: CompetitionCatalog.brazil.name,
           championship: CompetitionCatalog.brazil.championships.first.name,
-          series: CompetitionCatalog.brazil.championships.first.series.first.name,
+          series: CompetitionCatalog.seriesById(_editorSeriesId).name,
           onNavigate: (level) => setState(() => _browserLevel = level),
         ),
         const SizedBox(height: 10),
@@ -292,7 +342,13 @@ class _ClubEditorScreenState extends ConsumerState<ClubEditorScreen> {
   List<Widget> _competitionStage(ClubIdentityPack pack) {
     final country = CompetitionCatalog.brazil;
     final championship = country.championships.first;
-    final series = championship.series.first;
+    final ids = pack.clubs.map((club) => club.clubId).toSet();
+    final available = championship.series.where((series) => series.clubIds.any(ids.contains)).toList();
+    final series = available.firstWhere(
+      (series) => series.id == _editorSeriesId,
+      orElse: () => available.first,
+    );
+    final visibleClubIds = series.clubIds.where(ids.contains).toList();
     return switch (_browserLevel) {
       CompetitionBrowserLevel.country => [
           CompetitionStageTile(
@@ -306,17 +362,21 @@ class _ClubEditorScreenState extends ConsumerState<ClubEditorScreen> {
           CompetitionStageTile(
             icon: Icons.emoji_events_outlined,
             title: championship.name,
-            subtitle: '${championship.series.length} série disponível',
+            subtitle: '${available.length} divisão(ões)',
             onTap: () => setState(() => _browserLevel = CompetitionBrowserLevel.series),
           ),
         ],
       CompetitionBrowserLevel.series => [
-          CompetitionStageTile(
-            icon: Icons.sports_soccer_rounded,
-            title: series.name,
-            subtitle: '${series.clubIds.length} clubes',
-            onTap: () => setState(() => _browserLevel = CompetitionBrowserLevel.clubs),
-          ),
+          for (final division in available)
+            CompetitionStageTile(
+              icon: Icons.sports_soccer_rounded,
+              title: division.name,
+              subtitle: '${division.clubIds.where(ids.contains).length} clubes',
+              onTap: () => setState(() {
+                _editorSeriesId = division.id;
+                _browserLevel = CompetitionBrowserLevel.clubs;
+              }),
+            ),
         ],
       CompetitionBrowserLevel.clubs => [
           Row(
@@ -327,11 +387,17 @@ class _ClubEditorScreenState extends ConsumerState<ClubEditorScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w900),
                 ),
               ),
-              Text('${series.clubIds.length} equipes', style: const TextStyle(color: AppColors.muted)),
+              Text('${visibleClubIds.length} equipes', style: const TextStyle(color: AppColors.muted)),
             ],
           ),
+          if (widget.editsDefaultPack)
+            OutlinedButton.icon(
+              onPressed: _saving ? null : () => _ClubEditorImportActions(this)._restoreDivisionNames(series),
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: const Text('Restaurar nomes genéricos desta divisão'),
+            ),
           const SizedBox(height: 8),
-          ...series.clubIds.map((clubId) {
+          ...visibleClubIds.map((clubId) {
             final identity = pack.clubs.firstWhere((club) => club.clubId == clubId);
             return Padding(
               padding: const EdgeInsets.only(bottom: 9),

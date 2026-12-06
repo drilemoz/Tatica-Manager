@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../../data/competition_catalog.dart';
+
 import '../../domain/club/club.dart';
 import '../../domain/finance/sponsorship.dart';
 
@@ -40,8 +42,10 @@ abstract final class SponsorshipEngine {
   static List<SponsorshipContract> defaultContracts(
     Club club, {
     required int season,
+    String competitionId = 'br-series-a',
   }) {
     final reputation = club.reputation.clamp(1, 100).toInt();
+    final economy = CompetitionCatalog.economyFor(competitionId);
     final mainValue = 3800000 + reputation * 68000;
     final kitValue = 1450000 + reputation * 26000;
     final stadiumValue = 800000 + reputation * 15500;
@@ -50,25 +54,25 @@ abstract final class SponsorshipEngine {
         id: '${club.id}-$season-master',
         sponsorName: 'Parceiro Master',
         type: SponsorshipType.main,
-        annualValue: mainValue,
+        annualValue: economy.sponsorValue(mainValue),
         startSeason: season,
         endSeason: season + 1,
-        performanceBonus: 700000 + reputation * 4500,
+        performanceBonus: economy.sponsorValue(700000 + reputation * 4500),
       ),
       SponsorshipContract(
         id: '${club.id}-$season-kit',
         sponsorName: 'Fornecedor Esportivo',
         type: SponsorshipType.kit,
-        annualValue: kitValue,
+        annualValue: economy.sponsorValue(kitValue),
         startSeason: season,
         endSeason: season + 2,
-        performanceBonus: 280000 + reputation * 1800,
+        performanceBonus: economy.sponsorValue(280000 + reputation * 1800),
       ),
       SponsorshipContract(
         id: '${club.id}-$season-stadium',
         sponsorName: 'Parceiro do Estádio',
         type: SponsorshipType.stadium,
-        annualValue: stadiumValue,
+        annualValue: economy.sponsorValue(stadiumValue),
         startSeason: season,
         endSeason: season + 1,
       ),

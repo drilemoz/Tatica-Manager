@@ -545,7 +545,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '${home.stadium.name} • Rodada ${fixture.round}',
+                  '${fixture.venueLabel(home.stadium.name)} • ${fixture.stageId == 'promotion-playoff' ? 'Playoff ${fixture.leg == 1 ? 'ida' : 'volta'}' : 'Rodada ${fixture.round}'}',
                   style: const TextStyle(color: AppColors.muted, fontSize: 11),
                 ),
                 if (result != null) ...[
@@ -914,9 +914,9 @@ class _FixtureCommitmentTile extends StatelessWidget {
         ? fixture.awayClubId
         : fixture.homeClubId;
     final opponent = career.clubs.firstWhere((club) => club.id == opponentId);
-    final stadium = fixture.homeClubId == career.userClubId
+    final stadium = fixture.venueLabel(fixture.homeClubId == career.userClubId
         ? career.userClub.stadium.name
-        : opponent.stadium.name;
+        : opponent.stadium.name);
     return InkWell(
       onTap: onTap,
       child: Row(

@@ -19,7 +19,7 @@ abstract final class CareerLeaguePlanner {
         break;
       case CareerWorldPreset.balanced:
         final others = allSeries
-            .where((series) => series.id != userSeries.id)
+            .where((series) => series.careerEnabled && series.id != userSeries.id && series.id != 'br-series-d')
             .toList(growable: false);
         if (others.isNotEmpty) {
           levels[others.first.id] = LeagueLoadLevel.full;
@@ -30,15 +30,23 @@ abstract final class CareerLeaguePlanner {
         break;
       case CareerWorldPreset.broad:
         for (final series in allSeries) {
-          levels[series.id] = LeagueLoadLevel.full;
+          if (series.careerEnabled) {
+            levels[series.id] = LeagueLoadLevel.full;
+          }
         }
         break;
       case CareerWorldPreset.custom:
         break;
     }
 
+    if (!userSeries.careerEnabled) {
+      throw UnsupportedError(userSeries.activationPendingReason!);
+    }
     levels[userSeries.id] = LeagueLoadLevel.full;
-    return CareerLeagueSetup(preset: preset, competitions: levels);
+    return normalize(
+      setup: CareerLeagueSetup(preset: preset, competitions: levels),
+      userClubId: userClubId,
+    );
   }
 
   static CareerLeagueSetup normalize({
@@ -46,19 +54,44 @@ abstract final class CareerLeaguePlanner {
     required String userClubId,
   }) {
     final userSeries = CompetitionCatalog.primarySeriesForClub(userClubId);
-    final knownIds = CompetitionCatalog.allCompetitions
-        .map((competition) => competition.id)
-        .toSet();
-    return CareerLeagueSetup(
-      preset: setup.preset,
-      competitions: {
-        for (final id in knownIds)
-          id: id == userSeries.id
-              ? LeagueLoadLevel.full
-              : setup.levelFor(id),
-      },
-    );
+    if (!userSeries.careerEnabled) {
+      throw UnsupportedError(userSeries.activationPendingReason!);
+    }
+    final known = CompetitionCatalog.allCompetitions;
+    final levels = <String, LeagueLoadLevel>{
+      for (final competition in known)
+        competition.id: competition.careerEnabled
+            ? setup.levelFor(competition.id) : LeagueLoadLevel.unloaded,
+    };
+    levels[userSeries.id] = LeagueLoadLevel.full;
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final competition in known) {
+        if (levels[competition.id] == LeagueLoadLevel.unloaded) continue;
+        for (final other in known) {
+          if (other.careerEnabled && other.id != 'br-series-d' && linkedDivision(competition, other) &&
+              levels[other.id] == LeagueLoadLevel.unloaded) {
+            levels[other.id] = LeagueLoadLevel.background;
+            changed = true;
+          }
+        }
+      }
+    }
+    return CareerLeagueSetup(preset: setup.preset, competitions: levels);
   }
+
+  /// Test path requires the complete national universe; presets stay unchanged.
+  static bool supportsNationalCupTest(CareerLeagueSetup setup) =>
+      setup.preset == CareerWorldPreset.broad &&
+      const ['br-series-a', 'br-series-b', 'br-series-c', 'br-series-d']
+          .every(setup.isLoaded) && activeClubIds(setup).length >= 126;
+
+  static bool linkedDivision(CompetitionSeries a, CompetitionSeries b) =>
+      a.divisionRules?.promoteTo == b.id ||
+      a.divisionRules?.relegateTo == b.id ||
+      b.divisionRules?.promoteTo == a.id ||
+      b.divisionRules?.relegateTo == a.id;
 
   static CareerLeagueSetup asCustom({
     required CareerLeagueSetup setup,
@@ -73,7 +106,7 @@ abstract final class CareerLeaguePlanner {
     final loadedIds = setup.loadedCompetitionIds.toSet();
     return {
       for (final series in CompetitionCatalog.allCompetitions)
-        if (loadedIds.contains(series.id)) ...series.clubIds,
+        if (series.careerEnabled && loadedIds.contains(series.id)) ...series.clubIds,
     };
   }
 
@@ -81,14 +114,14 @@ abstract final class CareerLeaguePlanner {
     CareerLeagueSetup setup,
   ) {
     var weight = 0;
-    for (final level in setup.competitions.values) {
-      weight += switch (level) {
+    for (final entry in setup.competitions.entries) {
+      weight += (entry.key == 'br-series-d' ? 5 : 1) * (switch (entry.value) {
         LeagueLoadLevel.full => 3,
         LeagueLoadLevel.background => 1,
         LeagueLoadLevel.unloaded => 0,
-      };
+      });
     }
-    if (weight <= 4) return CareerPerformanceEstimate.fast;
+    if (weight <= 5) return CareerPerformanceEstimate.fast;
     if (weight <= 12) return CareerPerformanceEstimate.normal;
     return CareerPerformanceEstimate.heavy;
   }

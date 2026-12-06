@@ -75,7 +75,7 @@ class HomeScreen extends ConsumerWidget {
         : career.clubs.firstWhere(
             (c) => c.id == (fixture.homeClubId == club.id ? fixture.awayClubId : fixture.homeClubId),
           );
-    final primarySeries = CompetitionCatalog.primarySeriesForClub(club.id);
+    final primarySeries = CompetitionCatalog.seriesById(career.nationalLeagueIdForClub(club.id));
     final competitionName = _homeCompetitionLabel(
       fixture == null
           ? CompetitionCatalog.displayNameFor(primarySeries)

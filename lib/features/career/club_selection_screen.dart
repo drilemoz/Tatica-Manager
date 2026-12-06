@@ -31,12 +31,17 @@ class ClubSelectionStep extends StatefulWidget {
 
 class _ClubSelectionStepState extends State<ClubSelectionStep> {
   CompetitionBrowserLevel _level = CompetitionBrowserLevel.country;
+  String? _selectedSeriesId;
 
   @override
   Widget build(BuildContext context) {
     final country = CompetitionCatalog.brazil;
     final championship = country.championships.first;
-    final series = championship.series.first;
+    final series = championship.series.firstWhere(
+      (item) => item.id == _selectedSeriesId,
+      orElse: () => widget.selectedId == null ? championship.series.first :
+          CompetitionCatalog.primarySeriesForClub(widget.selectedId!),
+    );
     final identities = widget.identityPack == null
         ? const <String, ClubIdentity>{}
         : {for (final item in widget.identityPack!.clubs) item.clubId: item};
@@ -105,14 +110,25 @@ class _ClubSelectionStepState extends State<ClubSelectionStep> {
                 CompetitionBrowserLevel.championship => CompetitionStageTile(
                     icon: Icons.emoji_events_outlined,
                     title: championship.name,
-                    subtitle: '${championship.series.length} série disponível',
+                    subtitle: '${championship.series.where((series) => series.careerEnabled).length} série disponível',
                     onTap: () => setState(() => _level = CompetitionBrowserLevel.series),
                   ),
-                CompetitionBrowserLevel.series => CompetitionStageTile(
-                    icon: Icons.sports_soccer_rounded,
-                    title: series.name,
-                    subtitle: '${entries.length} clubes',
-                    onTap: () => setState(() => _level = CompetitionBrowserLevel.clubs),
+                CompetitionBrowserLevel.series => Column(
+                    children: [
+                      for (final candidate in championship.series.where((item) => item.careerEnabled))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: CompetitionStageTile(
+                            icon: Icons.sports_soccer_rounded,
+                            title: candidate.name,
+                            subtitle: '${candidate.clubIds.length} clubes',
+                            onTap: () => setState(() {
+                              _selectedSeriesId = candidate.id;
+                              _level = CompetitionBrowserLevel.clubs;
+                            }),
+                          ),
+                        ),
+                    ],
                   ),
                 CompetitionBrowserLevel.clubs => const SizedBox.shrink(),
               },

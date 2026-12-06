@@ -1,3 +1,5 @@
+import '../../data/competition_catalog.dart';
+import '../../game/competition/staged_cup_rules.dart';
 import '../career/manager_career.dart';
 import '../career/board_objective.dart';
 import '../career/manager_profile.dart';
@@ -15,6 +17,7 @@ import '../training/training_plan.dart';
 import '../transfer/market_career.dart';
 import 'career_event.dart';
 import 'competition_state.dart';
+import 'competition_season_record.dart';
 import 'inbox_message.dart';
 import 'league_loading.dart';
 
@@ -154,6 +157,7 @@ class CareerState {
     required this.starterIds,
     required this.finances,
     required this.seasonHistory,
+    this.competitionHistory = const [],
     required this.news,
     this.newsArchive = const [],
     required this.matchHistory,
@@ -228,6 +232,7 @@ class CareerState {
   final List<String> starterIds;
   final List<FinanceTransaction> finances;
   final List<SeasonSummary> seasonHistory;
+  final List<CompetitionSeasonRecord> competitionHistory;
   final List<CareerEvent> news;
   final List<CareerEvent> newsArchive;
   final List<MatchResult> matchHistory;
@@ -345,6 +350,16 @@ class CareerState {
     return ids;
   }
 
+  String nationalLeagueIdForClub(String clubId) {
+    for (final competition in CompetitionCatalog.allCompetitions) {
+      if (competition.scope == CompetitionScope.nationalLeague &&
+          clubIdsForCompetition(competition.id).contains(clubId)) {
+        return competition.id;
+      }
+    }
+    return CompetitionCatalog.primarySeriesForClub(clubId).id;
+  }
+
   Set<String> get primaryCompetitionClubIds {
     final ids = clubIdsForCompetition(primaryCompetitionId);
     if (ids.isEmpty) ids.addAll(clubs.map((club) => club.id));
@@ -368,7 +383,7 @@ class CareerState {
   int totalRoundsForCompetition(String competitionId) {
     var total = 0;
     for (final fixture in fixtures) {
-      if (fixture.competitionId == competitionId && fixture.round > total) {
+      if (fixture.competitionId == competitionId && (fixture.stageId == 'main' || fixture.stageId == 'groups') && fixture.round > total) {
         total = fixture.round;
       }
     }
@@ -382,6 +397,15 @@ class CareerState {
 
   bool get seasonComplete {
     final loadedCompetitionIds = leagueSetup.loadedCompetitionIds.toSet();
+    final cupId = NationalCupRules.rules2026.competitionId;
+    if (loadedCompetitionIds.contains(cupId)) {
+      final cup = competitionStateOrNull(cupId);
+      final rules = NationalCupRules.forSeason(season);
+      final games = fixturesForCompetition(cupId);
+      if (cup?.nationalCupQualification?.season != season || cup?.completed != true ||
+          games.length != rules.totalMatches || games.map((f) => f.id).toSet().length != rules.totalMatches ||
+          games.any((f) => !f.played || f.score == null)) return false;
+    }
     if (loadedCompetitionIds.isEmpty) {
       return fixtures.isNotEmpty && fixtures.every((fixture) => fixture.played);
     }
@@ -393,7 +417,31 @@ class CareerState {
           .toList(growable: false);
       if (competitionFixtures.isNotEmpty) {
         foundLoadedCompetition = true;
-        if (competitionFixtures.any((fixture) => !fixture.played)) {
+        final definition = CompetitionCatalog.competitionByIdOrNull(competitionId);
+        final knockout = definition?.groupKnockoutRules;
+        if (knockout != null && (competitionFixtures.length != knockout.totalMatches ||
+            competitionFixtures.map((f) => f.id).toSet().length != knockout.totalMatches ||
+            competitionFixtures.any((f) => f.score == null) ||
+            competitionStateOrNull(competitionId)?.completed != true)) return false;
+        final rules = definition?.divisionRules;
+        final expectedPlayoff = rules?.promotionPlayoffs.fold<int>(0, (sum, pair) => sum + pair.legs) ?? 0;
+        final groups = rules?.promotionGroups;
+        if (groups != null) {
+          final expectedGroups = groups.seedRanks.fold<int>(0,
+            (sum, ranks) => sum + ranks.length * (ranks.length - 1) ~/ 2 * groups.roundTrips);
+          if (competitionFixtures.where((f) => f.stageId == 'promotion-groups').length != expectedGroups ||
+              competitionFixtures.where((f) => f.stageId == 'promotion-final').length != groups.finalLegs ||
+              competitionFixtures.any((f) => f.score == null) ||
+              (competitionFixtures.any((f) => f.stageId == 'main' &&
+                (f.groupId == 'C-A' || f.groupId == 'C-B')) &&
+                competitionStateOrNull(competitionId)?.completed != true)) {
+            return false;
+          }
+        }
+        if (expectedPlayoff > 0 && competitionFixtures.where((fixture) => fixture.stageId == 'promotion-playoff').length != expectedPlayoff) {
+          return false;
+        }
+        if (competitionFixtures.any((fixture) => !fixture.played || (expectedPlayoff > 0 && fixture.score == null))) {
           return false;
         }
         continue;
@@ -473,6 +521,7 @@ class CareerState {
     List<String>? starterIds,
     List<FinanceTransaction>? finances,
     List<SeasonSummary>? seasonHistory,
+    List<CompetitionSeasonRecord>? competitionHistory,
     List<CareerEvent>? news,
     List<CareerEvent>? newsArchive,
     List<MatchResult>? matchHistory,
@@ -546,6 +595,7 @@ class CareerState {
       starterIds: starterIds ?? this.starterIds,
       finances: finances ?? this.finances,
       seasonHistory: seasonHistory ?? this.seasonHistory,
+      competitionHistory: competitionHistory ?? this.competitionHistory,
       news: news ?? this.news,
       newsArchive: newsArchive ?? this.newsArchive,
       matchHistory: matchHistory ?? this.matchHistory,
@@ -588,6 +638,7 @@ class CareerState {
         'starterIds': starterIds,
         'finances': finances.map((e) => e.toJson()).toList(),
         'seasonHistory': seasonHistory.map((e) => e.toJson()).toList(),
+        'competitionHistory': competitionHistory.map((e) => e.toJson()).toList(),
         'news': news.map((e) => e.toJson()).toList(),
         'newsArchive': newsArchive.map((e) => e.toJson()).toList(),
         'matchHistory': matchHistory.map((e) => e.toJson()).toList(),
@@ -791,6 +842,8 @@ class CareerState {
       finances: ((json['finances'] as List?) ?? const [])
           .map((e) => FinanceTransaction.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
+      competitionHistory: ((json['competitionHistory'] as List?) ?? const [])
+          .map((e) => CompetitionSeasonRecord.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
       seasonHistory: ((json['seasonHistory'] as List?) ?? const [])
           .map((e) => SeasonSummary.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

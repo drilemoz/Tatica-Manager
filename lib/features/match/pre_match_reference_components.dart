@@ -89,7 +89,7 @@ class PreMatchReferenceHero extends StatelessWidget {
                       const SizedBox(height: 7),
                       _HeroInfoLine(
                         icon: Icons.stadium_rounded,
-                        text: home.stadium.name,
+                        text: fixture.venueLabel(home.stadium.name),
                       ),
                     ],
                   ),

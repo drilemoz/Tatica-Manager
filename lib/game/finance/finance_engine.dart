@@ -1,14 +1,25 @@
 import 'dart:math';
 
+import '../competition/opening_group_engine.dart';
+
 import '../../data/competition_catalog.dart';
+
 import '../../domain/club/club.dart';
 import '../../domain/finance/finance.dart';
 import '../../domain/finance/sponsorship.dart';
 import '../../domain/match/match_models.dart';
+import '../../domain/league/standing.dart';
 import '../../domain/season/career_state.dart';
 import '../league/league_engine.dart';
+import '../competition/competition_state_engine.dart';
+import '../competition/national_cup_engine.dart';
+import '../competition/promotion_group_engine.dart';
+import '../competition/group_knockout_progression_engine.dart';
+import '../competition/division_progression_engine.dart';
+import '../../domain/season/competition_season_record.dart';
 import '../stadium/stadium_engine.dart';
 import 'sponsorship_engine.dart';
+import 'national_cup_finance_engine.dart';
 
 class FinanceRoundResult {
   const FinanceRoundResult({required this.club, required this.transactions});
@@ -39,18 +50,40 @@ abstract final class FinanceEngine {
     }
     final played = fixtures.where((item) => item.id == fixture.id && item.played).firstOrNull;
     final score = played?.score;
+    if (score == null) {
+      return FixtureFinanceResult(clubs: clubs, transactions: const []);
+    }
+    final isCup = fixture.competitionId == NationalCupEngine.rules.competitionId;
+    final cupHome = isCup ? clubs.where((c) => c.id == fixture.homeClubId).firstOrNull : null;
+    final cupGate = cupHome == null ? 0 : NationalCupFinanceEngine.netGate(cupHome, fixture);
+    final groupRules = CompetitionCatalog.competitionByIdOrNull(
+      fixture.competitionId,
+    )?.groupKnockoutRules;
+    final isOpeningGroup = groupRules != null &&
+        fixture.stageId == GroupKnockoutProgressionEngine.groupsStage;
     final competitionFixtures = fixtures
         .where((item) => item.competitionId == fixture.competitionId)
         .toList(growable: false);
     final participantIds = <String>{
       for (final item in competitionFixtures) ...[item.homeClubId, item.awayClubId],
     };
-    final standings = LeagueEngine.rebuildStandings(
-      clubs.where((club) => participantIds.contains(club.id)).toList(),
-      competitionFixtures,
-    );
+    final isGroupedC = fixture.competitionId == 'br-series-c' &&
+        fixture.stageId == 'main' && OpeningGroupEngine.isGrouped(competitionFixtures);
+    final tableFixtures = isOpeningGroup || isGroupedC
+        ? competitionFixtures.where((f) => f.stageId == fixture.stageId &&
+            f.groupId == fixture.groupId).toList()
+        : competitionFixtures;
+    final tableIds = <String>{
+      for (final f in tableFixtures) ...[f.homeClubId, f.awayClubId],
+    };
+    final tableClubs = clubs.where((c) => tableIds.contains(c.id)).toList();
+    final standings = isCup ? const <Standing>[] : groupRules != null
+        ? GroupKnockoutProgressionEngine.rank(tableClubs, tableFixtures,
+            seed: '${fixture.competitionId}|${career.season}|${fixture.groupId}',
+            group: isOpeningGroup)
+        : LeagueEngine.rebuildStandings(tableClubs, tableFixtures);
     final rounds = competitionFixtures.fold<int>(
-      0, (total, item) => max(total, item.round),
+      0, (total, item) => item.stageId == 'main' ? max(total, item.round) : total,
     );
     final transactions = <FinanceTransaction>[];
     final updated = clubs.map((club) {
@@ -59,9 +92,13 @@ abstract final class FinanceEngine {
       }
       final primaryId = club.id == career.userClubId
           ? career.primaryCompetitionId
-          : CompetitionCatalog.primarySeriesForClub(club.id).id;
+          : career.nationalLeagueIdForClub(club.id);
       final home = club.id == fixture.homeClubId;
-      final position = max(1, standings.indexWhere((row) => row.clubId == club.id) + 1);
+      final rank = max(1, standings.indexWhere((row) => row.clubId == club.id) + 1);
+      // Map group standings to the commercial scale used by the existing
+      // sponsorship and attendance engines (1–20, not 1–96).
+      final position = groupRules == null ? rank :
+          1 + (rank - 1) * 19 ~/ max(1, standings.length - 1);
       // A CPU não passa pelo painel de propostas do usuário. Mantém seus
       // contratos ativos e repõe apenas as cotas básicas ausentes da liga.
       var accountingClub = club;
@@ -71,7 +108,7 @@ abstract final class FinanceEngine {
           club, season: career.season,
         ).map((contract) => contract.type).toSet();
         final defaults = SponsorshipEngine.defaultContracts(
-          club, season: career.season,
+          club, season: career.season, competitionId: primaryId,
         ).where((contract) =>
             contract.type != SponsorshipType.stadium &&
             !activeTypes.contains(contract.type));
@@ -79,24 +116,49 @@ abstract final class FinanceEngine {
           sponsorships: [...club.sponsorships, ...defaults],
         );
       }
-      final result = fixture.competitionId == primaryId
+      final result = isCup ? _settleNationalCupMatch(
+          club: accountingClub, fixture: played!, season: career.season,
+          seriesB: career.nationalLeagueIdForClub(club.id) == 'br-series-b',
+          netGate: cupGate, earlierFixtures: competitionFixtures,
+        ) : fixture.competitionId == primaryId &&
+          (fixture.stageId == 'main' || isOpeningGroup)
           ? settleUserRound(
               club: accountingClub, fixture: fixture, season: career.season,
               round: fixture.round, home: home, tablePosition: position,
-              roundsPerSeason: rounds > 0 ? rounds : 38,
-              participants: participantIds.length,
+              roundsPerSeason: groupRules != null && isOpeningGroup ? groupRules.openingRounds :
+                  (rounds > 0 ? rounds : 38),
+              participants: isOpeningGroup ? 20 : isGroupedC ? OpeningGroupEngine.size : participantIds.length,
             )
           : settleAdditionalCompetitionMatch(
               club: accountingClub, fixture: fixture, season: career.season,
               home: home, tablePosition: position,
             );
       if (club.id == career.userClubId) transactions.addAll(result.transactions);
-      final won = score != null && (home ? score.home > score.away : score.away > score.home);
+      // The processed fixtures list includes earlier games in this CPU batch.
+      // A phase grant is due on the first played fixture, not on both legs.
+      final grant = groupRules?.phaseParticipationGrants[fixture.stageId] ?? 0;
+      final alreadyPlayedPhase = grant > 0 && competitionFixtures.any((f) =>
+          f.id != fixture.id && f.stageId == fixture.stageId &&
+          f.played && f.score != null &&
+          (f.homeClubId == club.id || f.awayClubId == club.id));
+      var settled = result.club;
+      if (grant > 0 && !alreadyPlayedPhase) {
+        settled = settled.copyWith(money: settled.money + grant);
+        if (club.id == career.userClubId) {
+          transactions.add(FinanceTransaction(
+            id: 'phase-grant-${career.season}-${fixture.competitionId}-${club.id}-${fixture.stageId}',
+            season: career.season, round: fixture.round, kind: FinanceKind.prizeMoney,
+            description: 'Cota de participação — ${_phaseLabel(fixture.stageId)}',
+            amount: grant, createdAt: fixture.date,
+          ));
+        }
+      }
+      final won = home ? score.home > score.away : score.away > score.home;
       final participants = participantsByClub[club.id] ?? const <String>{};
       final bonus = won ? club.squad.where((player) => player.loan == null &&
           participants.contains(player.id)).fold<int>(0, (sum, player) =>
               sum + max(0, player.contract.winBonus)) : 0;
-      if (bonus == 0) return result.club;
+      if (bonus == 0) return settled;
       if (club.id == career.userClubId) {
         transactions.add(FinanceTransaction(
           id: 'match-bonus-${club.id}-${fixture.id}', season: career.season,
@@ -105,10 +167,55 @@ abstract final class FinanceEngine {
           createdAt: fixture.date,
         ));
       }
-      return result.club.copyWith(money: result.club.money - bonus);
+      return settled.copyWith(money: settled.money - bonus);
     }).toList(growable: false);
     return FixtureFinanceResult(clubs: updated, transactions: transactions);
   }
+  static FinanceRoundResult _settleNationalCupMatch({required Club club,
+    required MatchFixture fixture, required int season, required bool seriesB,
+    required int netGate, required List<MatchFixture> earlierFixtures}) {
+    final transactions = <FinanceTransaction>[];
+    var balance = club.money;
+    void add(String suffix, String label, int amount, FinanceKind kind) {
+      if (amount <= 0) return;
+      balance += amount;
+      transactions.add(FinanceTransaction(
+        id: 'cup-$season-${club.id}-$suffix', season: season, round: fixture.round,
+        kind: kind, description: 'Copa Nacional — $label', amount: amount,
+        createdAt: fixture.date,
+      ));
+    }
+    final prior = earlierFixtures.any((f) => f.id != fixture.id &&
+      f.stageId == fixture.stageId && f.played && f.score != null &&
+      (f.homeClubId == club.id || f.awayClubId == club.id));
+    if (!prior) {
+      final grant = fixture.stageId == 'final'
+          ? NationalCupFinanceEngine.finalPrize(fixture, club.id)
+          : NationalCupFinanceEngine.participationGrant(fixture.stageId, seriesB: seriesB);
+      add('grant-${fixture.stageId}', 'Cota: ${_phaseLabel(fixture.stageId)}', grant, FinanceKind.prizeMoney);
+    }
+    add('gate-${fixture.id}', 'Bilheteria líquida', NationalCupFinanceEngine.gateShare(
+      fixture.stageId, netGate, home: fixture.homeClubId == club.id), FinanceKind.matchday);
+    return FinanceRoundResult(club: club.copyWith(money: balance), transactions: transactions);
+  }
+
+  static String _phaseLabel(String id) => switch (id) {
+    'phase-1' => 'Primeira fase',
+    'phase-2' => 'Segunda fase',
+    'phase-3' => 'Terceira fase',
+    'phase-4' => 'Quarta fase',
+    'phase-5' => 'Quinta fase',
+    'groups' => 'Fase de grupos',
+    'round-64' => 'Segunda fase',
+    'round-32' => 'Terceira fase',
+    'round-16' => 'Oitavas de final',
+    'quarterfinal' => 'Quartas de final',
+    'access-playoff' => 'Playoffs de acesso',
+    'semifinal' => 'Semifinal',
+    'final' => 'Final',
+    _ => id,
+  };
+
   /// Distribui um custo mensal pelos dias reais do mês. Com valor constante,
   /// a soma das parcelas inteiras é exatamente o custo mensal.
   static int dailyWageCost(int monthlyPayroll, DateTime date) {
@@ -154,57 +261,148 @@ abstract final class FinanceEngine {
     return state.copyWith(clubs: clubs, finances: transactions);
   }
 
-  /// Cotas simuladas: base igualitária, torcida e desempenho na tabela.
-  static int televisionRevenue(Club club, int position, int participants) {
+  /// Cotas simuladas conforme a competição disputada, não o clube original.
+  static int televisionRevenue(Club club, int position, int participants, {
+    String competitionId = 'br-series-a',
+  }) {
+    final rules = CompetitionCatalog.economyFor(competitionId);
     final count = max(2, participants);
     final rank = position.clamp(1, count).toInt();
     final audience = club.fanBase.clamp(0.0, 1.0).toDouble();
-    return 250000 + (100000 * audience).round() +
-        (150000 * (count - rank) / (count - 1)).round();
+    return rules.tvBase + (rules.tvAudience * audience).round() +
+        (rules.tvPerformance * (count - rank) / (count - 1)).round();
   }
 
-  /// Premiação fictícia da Série A: R$ 2 a 12 milhões por posição.
-  static int leaguePrize(int position, int participants) {
+  static int leaguePrize(int position, int participants, {
+    String competitionId = 'br-series-a',
+  }) {
     if (participants < 2 || position < 1 || position > participants) return 0;
-    return 2000000 + 10000000 * (participants - position) ~/ (participants - 1);
+    final rules = CompetitionCatalog.economyFor(competitionId);
+    return rules.prizeMinimum + (rules.prizeMaximum - rules.prizeMinimum) *
+        (participants - position) ~/ (participants - 1);
   }
 
-  /// Executado somente dentro da transição atômica de temporada. A tabela
-  /// vem dos resultados concluídos, sem conceder prêmios a torneios vazios.
+  /// Chamado uma vez na transição atômica de temporada. Cada liga tem a
+  /// própria premiação. Grupos de acesso usam classificação final e bônus.
   static CareerState settleLeaguePrizes(CareerState state) {
-    const competitionId = 'br-series-a';
-    final fixtures = state.fixturesForCompetition(competitionId);
-    if (fixtures.isEmpty || fixtures.any((f) => !f.played || f.score == null)) {
-      return state;
-    }
-    final ids = <String>{for (final f in fixtures) ...[f.homeClubId, f.awayClubId]};
-    final participants = state.clubs.where((c) => ids.contains(c.id)).toList();
-    if (participants.length != 20 || fixtures.length != 380 ||
-        participants.length != ids.length) {
-      return state;
-    }
-    final standings = LeagueEngine.rebuildStandings(participants, fixtures);
-    if (standings.any((row) => row.played != 38)) return state;
-    final awards = <String, int>{
-      for (var i = 0; i < standings.length; i++)
-        standings[i].clubId: leaguePrize(i + 1, standings.length),
-    };
+    final awards = <String, int>{};
     final ledger = [...state.finances];
-    final clubs = state.clubs.map((club) {
-      final award = awards[club.id];
-      if (award == null) return club;
-      if (club.id == state.userClubId) {
-        ledger.add(FinanceTransaction(
-          id: 'league-prize-${state.season}-$competitionId-${club.id}',
-          season: state.season, round: 38,
-          kind: FinanceKind.prizeMoney,
-          description: 'Premiação Série A — ${standings.indexWhere((r) => r.clubId == club.id) + 1}º lugar',
-          amount: award, createdAt: state.currentDate,
-        ));
+    final history = [...state.competitionHistory];
+    final cupId = NationalCupEngine.rules.competitionId;
+    final cup = state.competitionStateOrNull(cupId);
+    final cupFixtures = state.fixturesForCompetition(cupId);
+    if (cup?.completed == true && !history.any((r) => r.season == state.season && r.competitionId == cupId)) {
+      final champion = NationalCupEngine.champion(cupFixtures);
+      if (champion != null) {
+        final finalMatch = cupFixtures.singleWhere((f) => f.stageId == 'final');
+        final runnerUp = finalMatch.homeClubId == champion ? finalMatch.awayClubId : finalMatch.homeClubId;
+        // Participant list ordered by deepest phase, not an official ranking.
+        final ranked = <String>{champion, runnerUp};
+        for (final stage in cup!.stages.reversed) { ranked.addAll(stage.participantClubIds); }
+        history.add(CompetitionSeasonRecord(season: state.season, competitionId: cupId,
+          rankedClubIds: ranked.toList(), promotedClubIds: const []));
       }
-      return club.copyWith(money: club.money + award);
-    }).toList(growable: false);
-    return state.copyWith(clubs: clubs, finances: ledger);
+    }
+    for (final competition in CompetitionCatalog.allCompetitions) {
+      if (competition.economyRules == null ||
+          (!competition.format.hasLeagueTable && competition.groupKnockoutRules == null)) {
+        continue;
+      }
+      final id = competition.id;
+      if (!state.leagueSetup.isLoaded(id)) continue;
+      if (history.any((r) => r.season == state.season && r.competitionId == id)) continue;
+      final fixtures = state.fixturesForCompetition(id);
+      if (fixtures.isEmpty || fixtures.any((f) => !f.played || f.score == null)) {
+        continue;
+      }
+      if (competition.groupKnockoutRules != null) {
+        final members = state.competitionStateFor(id).participantClubIds;
+        final ids = members.toSet();
+        final registered = state.clubs.where((c) => ids.contains(c.id)).toList();
+        final rules = competition.groupKnockoutRules!;
+        if (members.length != rules.groupCount * rules.groupSize ||
+            ids.length != members.length || registered.length != ids.length ||
+            registered.map((c) => c.id).toSet().length != ids.length) continue;
+        final record = GroupKnockoutProgressionEngine.outcome(
+          competition: competition, orderedClubIds: members, clubs: registered,
+          fixtures: fixtures, season: state.season,
+        );
+        // Participation grants were paid per phase, so annual closing only
+        // persists the validated outcome; it does not pay them a second time.
+        if (record != null) history.add(record);
+        continue;
+      }
+      final regular = fixtures.where((f) => f.stageId == 'main').toList();
+      final ids = state.clubIdsForCompetition(id);
+      final participants = state.clubs.where((c) => ids.contains(c.id)).toList();
+      final count = participants.length;
+      final rounds = OpeningGroupEngine.isGrouped(regular) ? OpeningGroupEngine.rounds : (count - 1) *
+          (competition.format == CompetitionFormat.leagueDoubleRoundRobin ? 2 : 1);
+      final playoffGames = competition.divisionRules?.promotionPlayoffs
+          .fold<int>(0, (sum, pair) => sum + pair.legs) ?? 0;
+      if (count < 2 || count != ids.length ||
+          regular.length != count * rounds ~/ 2 ||
+          fixtures.where((f) => f.stageId == 'promotion-playoff').length != playoffGames ||
+          regular.any((f) => !ids.contains(f.homeClubId) || !ids.contains(f.awayClubId))) {
+        continue;
+      }
+      final rebuilt = CompetitionStateEngine.rebuild(state: state.competitionStateFor(id), clubs: state.clubs, fixtures: fixtures);
+      if (!rebuilt.completed) continue;
+      final standings = rebuilt.standings;
+      if (standings.any((row) => row.played != rounds)) continue;
+      final groupRules = competition.divisionRules?.promotionGroups;
+      var ranking = standings.map((r) => r.clubId).toList();
+      var promoted = <String>{};
+      final groupIds = <String>{};
+      if (groupRules != null) {
+        final groups = rebuilt.stages.singleWhere((s) => s.id == PromotionGroupEngine.groupStage);
+        final finals = fixtures.where((f) => f.stageId == PromotionGroupEngine.finalStage).toList();
+        ranking = PromotionGroupEngine.finalRanking(groupRules, groups, standings, finals, fixtures: fixtures);
+        promoted = PromotionGroupEngine.promoted(groupRules, groups);
+        groupIds.addAll(groups.participantClubIds);
+      } else {
+        final rules = competition.divisionRules;
+        if (rules != null) {
+          promoted.addAll(ranking.take(rules.directPromotionPlaces));
+          for (final pair in rules.promotionPlayoffs) {
+            final higher = ranking[pair.higherRank - 1];
+            final lower = ranking[pair.lowerRank - 1];
+            final legs = fixtures.where((f) => f.stageId == 'promotion-playoff' &&
+              {f.homeClubId, f.awayClubId}.containsAll([higher, lower])).toList();
+            final winner = DivisionProgressionEngine.playoffWinner(legs, higher, lower);
+            if (winner != null) promoted.add(winner);
+          }
+        }
+      }
+      if (ranking.length != count || ranking.toSet().length != count || !ids.containsAll(ranking)) continue;
+      final economy = competition.economyRules!;
+      for (var i = 0; i < ranking.length; i++) {
+        final clubId = ranking[i];
+        void credit(String suffix, String label, int amount) {
+          if (amount <= 0) return;
+          awards.update(clubId, (value) => value + amount, ifAbsent: () => amount);
+          if (clubId == state.userClubId) {
+            ledger.add(FinanceTransaction(id: 'league-prize-${state.season}-$id-$clubId$suffix',
+              season: state.season, round: rounds, kind: FinanceKind.prizeMoney,
+              description: 'Premiação ${competition.name} — $label', amount: amount, createdAt: state.currentDate));
+          }
+        }
+        credit('', '${i + 1}º lugar', leaguePrize(i + 1, count, competitionId: id));
+        if (groupIds.contains(clubId)) credit('-group', 'Quadrangulares', economy.groupPrize);
+        if (promoted.contains(clubId)) credit('-promotion', 'Acesso', economy.promotionPrize);
+        if (groupRules != null && i < 2) credit('-final', 'Final', economy.finalPrize);
+        if (groupRules != null && i == 0) credit('-title', 'Título', economy.titlePrize);
+      }
+      history.add(CompetitionSeasonRecord(season: state.season, competitionId: id,
+        rankedClubIds: ranking, promotedClubIds: ranking.where(promoted.contains).toList()));
+    }
+    if (awards.isEmpty && history.length == state.competitionHistory.length) return state;
+    return state.copyWith(
+      clubs: state.clubs.map((club) => awards.containsKey(club.id)
+          ? club.copyWith(money: club.money + awards[club.id]!) : club).toList(),
+      finances: ledger,
+      competitionHistory: history,
+    );
   }
 
   static FinanceRoundResult settleUserRound({
@@ -239,12 +437,10 @@ abstract final class FinanceEngine {
       );
     }
 
-    add(
-      'tv',
-      'Direitos de transmissão — rodada $round',
-      televisionRevenue(club, tablePosition, participants),
-      FinanceKind.tvRights,
-    );
+    final tv = televisionRevenue(club, tablePosition, participants,
+        competitionId: fixture.competitionId);
+    if (tv > 0) add('tv', 'Direitos de transmissão — rodada $round',
+        tv, FinanceKind.tvRights);
 
     final sponsorships = SponsorshipEngine.settleRound(
       club: club,
@@ -322,9 +518,8 @@ abstract final class FinanceEngine {
   }
 
   /// Partidas de competições adicionais não podem cobrar novamente salários,
-  /// operações, TV e patrocínio da rodada da liga principal. Nesta fundação o
-  /// efeito financeiro compartilhado fica restrito ao matchday; premiações e
-  /// cotas específicas entram quando o regulamento real da competição existir.
+  /// operações e patrocínio da rodada regular. Cotas de TV adicionais só
+  /// existem quando configuradas para uma fase decisiva.
   static FinanceRoundResult settleAdditionalCompetitionMatch({
     required Club club,
     required MatchFixture fixture,
@@ -332,13 +527,12 @@ abstract final class FinanceEngine {
     required bool home,
     required int tablePosition,
   }) {
-    if (!home) {
-      return FinanceRoundResult(club: club, transactions: const []);
-    }
-    final stadium = StadiumEngine.settleMatchday(
-      club: club,
-      tablePosition: tablePosition,
-    );
+    final economy = CompetitionCatalog.economyFor(fixture.competitionId);
+    final phaseTv = switch (fixture.stageId) {
+      PromotionGroupEngine.groupStage => economy.groupTv,
+      PromotionGroupEngine.finalStage => economy.finalTv,
+      _ => 0,
+    };
     var balance = club.money;
     final transactions = <FinanceTransaction>[];
 
@@ -357,6 +551,9 @@ abstract final class FinanceEngine {
       );
     }
 
+    if (phaseTv > 0) add('phase-tv', 'Direitos de transmissão — fase decisiva', phaseTv, FinanceKind.tvRights);
+    if (!home || fixture.neutralVenue) return FinanceRoundResult(club: club.copyWith(money: balance), transactions: transactions);
+    final stadium = StadiumEngine.settleMatchday(club: club, tablePosition: tablePosition);
     add(
       'tickets',
       'Bilheteria — ${fixture.id} (${stadium.attendance} torcedores)',

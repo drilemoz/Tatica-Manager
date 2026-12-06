@@ -146,14 +146,14 @@ class PreMatchHeroCard extends StatelessWidget {
                     Expanded(
                       child: _WideInfoPill(
                         icon: Icons.stadium_rounded,
-                        label: home.stadium.name,
+                        label: fixture.venueLabel(home.stadium.name),
                       ),
                     ),
                     const SizedBox(width: 7),
                     Expanded(
                       child: _WideInfoPill(
                         icon: Icons.home_work_rounded,
-                        label: fixture.homeClubId == userClubId
+                        label: fixture.neutralVenue ? 'Campo neutro' : fixture.homeClubId == userClubId
                             ? 'Mando de campo'
                             : 'Visitante',
                       ),

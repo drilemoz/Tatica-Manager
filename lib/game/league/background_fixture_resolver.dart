@@ -14,13 +14,13 @@ abstract final class BackgroundFixtureResolver {
   }) {
     final seed = _seedFromFixture(fixture.id);
     final random = Random(seed);
-    final homeStrength = _clubStrength(home) + 3.5;
+    final homeStrength = _clubStrength(home) + (fixture.neutralVenue ? 0 : 3.5);
     final awayStrength = _clubStrength(away);
     final total = max(1.0, homeStrength + awayStrength);
     final homeShare = (homeStrength / total).clamp(.30, .70).toDouble();
     final awayShare = 1 - homeShare;
 
-    final homeGoals = _goals(random, homeShare, homeAdvantage: true);
+    final homeGoals = _goals(random, homeShare, homeAdvantage: !fixture.neutralVenue);
     final awayGoals = _goals(random, awayShare, homeAdvantage: false);
     final homePossession =
         (50 + (homeShare - .5) * 52).round().clamp(36, 64).toInt();

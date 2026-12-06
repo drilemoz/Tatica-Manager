@@ -47,6 +47,7 @@ class _NewCareerFlowScreenState extends ConsumerState<NewCareerFlowScreen> {
   FormationType _formation = FormationType.f433;
   CareerLeagueSetup _leagueSetup = const CareerLeagueSetup();
   String? _leagueSetupClubId;
+  bool _experimentalNationalCup = false;
   Mentality _mentality = Mentality.balanced;
   Pressing _pressing = Pressing.medium;
   MatchTempo _tempo = MatchTempo.normal;
@@ -170,7 +171,15 @@ class _NewCareerFlowScreenState extends ConsumerState<NewCareerFlowScreen> {
       3 => LeagueSelectionStep(
           userClubId: _clubId!,
           setup: _leagueSetup,
-          onChanged: (value) => setState(() => _leagueSetup = value),
+          onChanged: (value) => setState(() {
+            _leagueSetup = value;
+            if (!CareerLeaguePlanner.supportsNationalCupTest(value)) {
+              _experimentalNationalCup = false;
+            }
+          }),
+          showNationalCupTest: NewCareerConfig.nationalCupTestBuild,
+          nationalCupTestSelected: _experimentalNationalCup,
+          onNationalCupTestChanged: (value) => setState(() => _experimentalNationalCup = value),
         ),
       4 => CareerSetupStep(
           formation: _formation,
@@ -280,6 +289,9 @@ class _NewCareerFlowScreenState extends ConsumerState<NewCareerFlowScreen> {
             );
       setState(() {
         _leagueSetup = nextSetup;
+        if (clubChanged || !CareerLeaguePlanner.supportsNationalCupTest(nextSetup)) {
+          _experimentalNationalCup = false;
+        }
         _leagueSetupClubId = clubId;
         _step = 3;
       });
@@ -319,6 +331,8 @@ class _NewCareerFlowScreenState extends ConsumerState<NewCareerFlowScreen> {
         userClubId: _clubId!,
       ),
       clubIdentityPack: _clubIdentityPack,
+      experimentalNationalCup: NewCareerConfig.nationalCupTestBuild &&
+          _experimentalNationalCup && CareerLeaguePlanner.supportsNationalCupTest(_leagueSetup),
     );
     final created =
         await ref.read(careerControllerProvider.notifier).createCareer(config);

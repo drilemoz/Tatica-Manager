@@ -8,18 +8,23 @@ import '../league/live_round_simulator.dart';
 import '../lineup/lineup_engine.dart';
 import '../match/match_career_impact_engine.dart';
 import 'competition_state_engine.dart';
+import 'competition_match_result_engine.dart';
+import 'division_progression_engine.dart';
+import 'national_cup_career_engine.dart';
 
 /// Resolve jogos exclusivamente CPU no calendário global da carreira.
 ///
-/// Competições `full` continuam delegando o resultado ao MatchEngine por meio
-/// de [CpuFixtureResolver]. Apenas `background` usa o resolvedor estatístico já
-/// previsto pela configuração do save. Nenhuma apresentação Flame é criada.
+/// Todos os níveis carregados delegam ao MatchEngine por [CpuFixtureResolver],
+/// preservando eventos, cartões e estatísticas. Nenhuma apresentação Flame é criada.
 abstract final class CompetitionSimulationEngine {
   static CareerState resolveCpuFixturesThroughDate(
     CareerState state, {
     required DateTime throughDate,
     bool protectUserFixtures = true,
   }) {
+    // Recover identifiable future cup fixtures before discovering CPU games;
+    // a missing first leg must not be silently skipped.
+    state = NationalCupCareerEngine.schedule(state);
     final cutoff = _dateOnly(throughDate);
     final pending = state.fixtures
         .where(
@@ -34,17 +39,29 @@ abstract final class CompetitionSimulationEngine {
         )
         .toList(growable: false)
       ..sort(_compareFixtures);
-    if (pending.isEmpty) return state;
+    if (pending.isEmpty) {
+      final scheduled = NationalCupCareerEngine.schedule(DivisionProgressionEngine.schedulePlayoffs(state));
+      if (scheduled.fixtures.length > state.fixtures.length) {
+        return resolveCpuFixturesThroughDate(scheduled, throughDate: throughDate, protectUserFixtures: protectUserFixtures);
+      }
+      return scheduled;
+    }
 
     var clubs = [...state.clubs];
-    var fixtures = [...state.fixtures];
+    final fixtures = [...state.fixtures];
+    final fixtureIndexes = <String, int>{
+      for (var i = 0; i < fixtures.length; i++) fixtures[i].id: i,
+    };
+    final clubIndexes = <String, int>{
+      for (var i = 0; i < clubs.length; i++) clubs[i].id: i,
+    };
     var competitionStates = [...state.competitionStates];
     final financeTransactions = [...state.finances];
 
     for (final fixture in pending) {
-      final homeIndex = clubs.indexWhere((club) => club.id == fixture.homeClubId);
-      final awayIndex = clubs.indexWhere((club) => club.id == fixture.awayClubId);
-      if (homeIndex < 0 || awayIndex < 0) continue;
+      final homeIndex = clubIndexes[fixture.homeClubId];
+      final awayIndex = clubIndexes[fixture.awayClubId];
+      if (homeIndex == null || awayIndex == null) continue;
       final home = clubs[homeIndex];
       final away = clubs[awayIndex];
       final competitionState = _stateFor(
@@ -88,13 +105,7 @@ abstract final class CompetitionSimulationEngine {
         awayManagerOverall: awayManager?.overall ?? 70,
       );
 
-      fixtures = fixtures
-          .map(
-            (item) => item.id == fixture.id
-                ? item.copyWith(played: true, score: result.score)
-                : item,
-          )
-          .toList(growable: false);
+      fixtures[fixtureIndexes[fixture.id]!] = CompetitionMatchResultEngine.record(fixture, result, fixtures);
       final impact = MatchCareerImpactEngine.apply(
         clubs: clubs,
         result: result,
@@ -136,12 +147,17 @@ abstract final class CompetitionSimulationEngine {
       clubs: clubs,
       fixtures: fixtures,
     );
-    return state.copyWith(
+    final updated = state.copyWith(
       clubs: clubs,
       fixtures: fixtures,
       competitionStates: competitionStates,
       finances: financeTransactions,
     );
+    final scheduled = NationalCupCareerEngine.schedule(DivisionProgressionEngine.schedulePlayoffs(updated));
+    if (scheduled.fixtures.length > updated.fixtures.length) {
+      return resolveCpuFixturesThroughDate(scheduled, throughDate: throughDate, protectUserFixtures: protectUserFixtures);
+    }
+    return scheduled;
   }
 
   static CompetitionSeasonState _stateFor(

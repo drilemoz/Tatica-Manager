@@ -6,6 +6,9 @@ import '../tactic/tactic.dart';
 import 'manager_profile.dart';
 
 class NewCareerConfig {
+  static const bool nationalCupTestBuild = bool.fromEnvironment(
+    'TATICA_NATIONAL_CUP_TEST', defaultValue: false,
+  );
   const NewCareerConfig({
     required this.careerName,
     required this.manager,
@@ -15,6 +18,7 @@ class NewCareerConfig {
     this.matchDuration = MatchDurationPreset.normal,
     this.leagueSetup,
     this.clubIdentityPack,
+    this.experimentalNationalCup = false,
   });
 
   final String careerName;
@@ -24,6 +28,7 @@ class NewCareerConfig {
   final Tactic tactic;
   final MatchDurationPreset matchDuration;
   final CareerLeagueSetup? leagueSetup;
+  final bool experimentalNationalCup;
 
   /// Pacote já carregado durante o fluxo de criação. Reutilizá-lo evita ler e
   /// normalizar novamente toda a base ao confirmar a carreira.

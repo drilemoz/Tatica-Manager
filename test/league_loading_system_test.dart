@@ -39,13 +39,14 @@ void main() {
 
   test('nova carreira persiste configuração sem criar clubes ou ligas fictícias', () {
     final career = _career();
-    final realClubIds = CompetitionCatalog.primarySeriesForClub(userClubId).clubIds.toSet();
+    final realClubIds = CompetitionCatalog.allSeries.where((series) => series.careerEnabled && series.id != 'br-series-d').expand((series) => series.clubIds).toSet();
 
     expect(career.schemaVersion, CareerState.currentSchemaVersion);
     expect(career.leagueSetup.levelFor('br-series-a'), LeagueLoadLevel.full);
     expect(career.clubs.map((club) => club.id).toSet(), realClubIds);
     expect(career.fixtures, isNotEmpty);
-    expect(career.fixtures.every((fixture) => fixture.competitionId == 'br-series-a'), isTrue);
+    expect(career.fixtures.map((fixture) => fixture.competitionId).toSet(), {'br-series-a', 'br-series-b', 'br-series-c'});
+    expect(career.fixtures, hasLength(950));
     expect(career.totalUserRounds, 38);
   });
 

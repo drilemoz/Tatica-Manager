@@ -77,19 +77,22 @@ class PlayerFactory {
     PlayerPosition.ca, PlayerPosition.ca, PlayerPosition.ca,
   ];
 
-  List<Player> generateSquad({required String clubId, required int clubReputation, required int season}) {
+  List<Player> generateSquad({required String clubId, required int clubReputation, required int season, int salaryPercent = 100}) {
     final base = (clubReputation - 7).clamp(58, 84).toInt();
     return _squadPositions.asMap().entries.map((entry) {
       final index = entry.key;
       final position = entry.value;
       var modifier = 0;
       if (position == PlayerPosition.gol && index > 0) modifier = -3;
-      return generatePlayer(
+      final player = generatePlayer(
         clubId: clubId,
         position: position,
         baseOverall: base + modifier,
         season: season,
         shirtNumber: index + 1,
+      );
+      return salaryPercent == 100 ? player : player.copyWith(
+        contract: player.contract.copyWith(salary: max(2000, player.contract.salary * salaryPercent ~/ 100)),
       );
     }).toList();
   }

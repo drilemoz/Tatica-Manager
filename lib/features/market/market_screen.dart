@@ -177,7 +177,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   List<_MarketEntry> _entries(CareerState career) {
     final result = <_MarketEntry>[];
     for (final club in career.clubs.where((Club c) => c.id != career.userClubId)) {
-      final series = CompetitionCatalog.primarySeriesForClub(club.id);
+      final series = CompetitionCatalog.seriesById(career.nationalLeagueIdForClub(club.id));
       for (final player in club.squad) {
         result.add(
           _MarketEntry(

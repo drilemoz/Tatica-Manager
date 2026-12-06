@@ -1,0 +1,128 @@
+{
+  "format": "tatica-manager-clubs",
+  "version": 3,
+  "name": "Série B 2026 — nomes de clubes",
+  "author": "Tática Manager — base experimental",
+  "clubs": [
+    {
+      "id": "br-club-021",
+      "name": "América-MG",
+      "nickname": "América-MG",
+      "shortName": "AMG"
+    },
+    {
+      "id": "br-club-022",
+      "name": "Athletic",
+      "nickname": "Athletic",
+      "shortName": "ATH"
+    },
+    {
+      "id": "br-club-023",
+      "name": "Atlético-GO",
+      "nickname": "Atlético-GO",
+      "shortName": "ACG"
+    },
+    {
+      "id": "br-club-024",
+      "name": "Avaí",
+      "nickname": "Avaí",
+      "shortName": "AVA"
+    },
+    {
+      "id": "br-club-025",
+      "name": "Botafogo-SP",
+      "nickname": "Botafogo-SP",
+      "shortName": "BSP"
+    },
+    {
+      "id": "br-club-026",
+      "name": "Ceará",
+      "nickname": "Ceará",
+      "shortName": "CEA"
+    },
+    {
+      "id": "br-club-027",
+      "name": "CRB",
+      "nickname": "CRB",
+      "shortName": "CRB"
+    },
+    {
+      "id": "br-club-028",
+      "name": "Criciúma",
+      "nickname": "Criciúma",
+      "shortName": "CRI"
+    },
+    {
+      "id": "br-club-029",
+      "name": "Cuiabá",
+      "nickname": "Cuiabá",
+      "shortName": "CUI"
+    },
+    {
+      "id": "br-club-030",
+      "name": "Fortaleza",
+      "nickname": "Fortaleza",
+      "shortName": "FOR"
+    },
+    {
+      "id": "br-club-031",
+      "name": "Goiás",
+      "nickname": "Goiás",
+      "shortName": "GOI"
+    },
+    {
+      "id": "br-club-032",
+      "name": "Juventude",
+      "nickname": "Juventude",
+      "shortName": "JUV"
+    },
+    {
+      "id": "br-club-033",
+      "name": "Londrina",
+      "nickname": "Londrina",
+      "shortName": "LON"
+    },
+    {
+      "id": "br-club-034",
+      "name": "Náutico",
+      "nickname": "Náutico",
+      "shortName": "NAU"
+    },
+    {
+      "id": "br-club-035",
+      "name": "Novorizontino",
+      "nickname": "Novorizontino",
+      "shortName": "NOV"
+    },
+    {
+      "id": "br-club-036",
+      "name": "Operário-PR",
+      "nickname": "Operário-PR",
+      "shortName": "OPE"
+    },
+    {
+      "id": "br-club-037",
+      "name": "Ponte Preta",
+      "nickname": "Ponte Preta",
+      "shortName": "PON"
+    },
+    {
+      "id": "br-club-038",
+      "name": "São Bernardo",
+      "nickname": "São Bernardo",
+      "shortName": "SBE"
+    },
+    {
+      "id": "br-club-039",
+      "name": "Sport",
+      "nickname": "Sport",
+      "shortName": "SPO"
+    },
+    {
+      "id": "br-club-040",
+      "name": "Vila Nova",
+      "nickname": "Vila Nova",
+      "shortName": "VIL"
+    }
+  ]
+}

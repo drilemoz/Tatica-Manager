@@ -16,6 +16,7 @@ import '../../game/cpu/cpu_market_news_engine.dart';
 import '../../game/career/board_objective_engine.dart';
 import '../../game/competition/competition_simulation_engine.dart';
 import '../../game/competition/competition_state_engine.dart';
+import '../../game/competition/competition_match_result_engine.dart';
 import '../../game/finance/finance_engine.dart';
 import '../../game/finance/club_administration_engine.dart';
 import '../../game/transfer/market_career_engine.dart';
@@ -507,7 +508,7 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
       fixtures = fixtures
           .map(
             (fixture) => fixture.id == result.fixtureId
-                ? fixture.copyWith(played: true, score: result.score)
+                ? CompetitionMatchResultEngine.record(fixture, result, fixtures)
                 : fixture,
           )
           .toList(growable: false);
@@ -568,7 +569,7 @@ class LiveMatchController extends Notifier<LiveMatchSession?> {
     var freeAgents = career.freeAgents;
     var marketEvents = <CareerEvent>[];
     var marketRecords = career.transferNegotiations;
-    if (primaryMatch) {
+    if (primaryMatch && (live.fixture.stageId == 'main' || live.fixture.stageId == 'groups')) {
       final cpu = CpuManagerEngine.runRound(
         clubs: clubs,
         freeAgents: career.freeAgents,

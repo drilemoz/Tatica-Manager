@@ -1,0 +1,128 @@
+{
+  "format": "tatica-manager-clubs",
+  "version": 3,
+  "name": "Série C 2026 — nomes de clubes",
+  "author": "Tática Manager — base experimental",
+  "clubs": [
+    {
+      "id": "br-club-041",
+      "name": "Ferroviária",
+      "nickname": "Ferroviária",
+      "shortName": "FER"
+    },
+    {
+      "id": "br-club-042",
+      "name": "Amazonas",
+      "nickname": "Amazonas",
+      "shortName": "AMA"
+    },
+    {
+      "id": "br-club-043",
+      "name": "Volta Redonda",
+      "nickname": "Volta Redonda",
+      "shortName": "VRE"
+    },
+    {
+      "id": "br-club-044",
+      "name": "Paysandu",
+      "nickname": "Paysandu",
+      "shortName": "PAY"
+    },
+    {
+      "id": "br-club-045",
+      "name": "Caxias",
+      "nickname": "Caxias",
+      "shortName": "CAX"
+    },
+    {
+      "id": "br-club-046",
+      "name": "Brusque",
+      "nickname": "Brusque",
+      "shortName": "BRU"
+    },
+    {
+      "id": "br-club-047",
+      "name": "Guarani",
+      "nickname": "Guarani",
+      "shortName": "GUA"
+    },
+    {
+      "id": "br-club-048",
+      "name": "Floresta",
+      "nickname": "Floresta",
+      "shortName": "FLO"
+    },
+    {
+      "id": "br-club-049",
+      "name": "Confiança",
+      "nickname": "Confiança",
+      "shortName": "CON"
+    },
+    {
+      "id": "br-club-050",
+      "name": "Ypiranga-RS",
+      "nickname": "Ypiranga-RS",
+      "shortName": "YPI"
+    },
+    {
+      "id": "br-club-051",
+      "name": "Maringá",
+      "nickname": "Maringá",
+      "shortName": "MAR"
+    },
+    {
+      "id": "br-club-052",
+      "name": "Ituano",
+      "nickname": "Ituano",
+      "shortName": "ITU"
+    },
+    {
+      "id": "br-club-053",
+      "name": "Botafogo-PB",
+      "nickname": "Botafogo-PB",
+      "shortName": "BPB"
+    },
+    {
+      "id": "br-club-054",
+      "name": "Figueirense",
+      "nickname": "Figueirense",
+      "shortName": "FIG"
+    },
+    {
+      "id": "br-club-055",
+      "name": "Anápolis",
+      "nickname": "Anápolis",
+      "shortName": "ANA"
+    },
+    {
+      "id": "br-club-056",
+      "name": "Itabaiana",
+      "nickname": "Itabaiana",
+      "shortName": "IBA"
+    },
+    {
+      "id": "br-club-057",
+      "name": "Barra-SC",
+      "nickname": "Barra-SC",
+      "shortName": "BSC"
+    },
+    {
+      "id": "br-club-058",
+      "name": "Santa Cruz",
+      "nickname": "Santa Cruz",
+      "shortName": "STC"
+    },
+    {
+      "id": "br-club-059",
+      "name": "Inter de Limeira",
+      "nickname": "Inter de Limeira",
+      "shortName": "ILI"
+    },
+    {
+      "id": "br-club-060",
+      "name": "Maranhão",
+      "nickname": "Maranhão",
+      "shortName": "MAC"
+    }
+  ]
+}

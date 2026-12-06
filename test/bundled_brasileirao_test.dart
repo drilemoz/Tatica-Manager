@@ -9,6 +9,8 @@ void main() {
     final file = File('assets/data/brasileirao_2026.tmpack');
     final pack = ClubIdentityEngine.normalizeAndValidatePack(
       ClubPackImporter.decodeBytes(file.readAsBytesSync(), fileName: file.path),
+      expectedIds: ClubIdentityEngine.defaultClubIds.take(20),
+      fallbackPack: ClubIdentityEngine.defaultPackFor(ClubIdentityEngine.defaultClubIds.take(20)),
     );
     expect(pack.clubs, hasLength(20));
     expect(pack.clubs.first.name, 'Flamengo');

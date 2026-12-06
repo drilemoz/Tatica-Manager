@@ -136,6 +136,9 @@ abstract final class ClubIdentityMigrationEngine {
                 kickoffMinute: fixture.kickoffMinute,
                 played: fixture.played,
                 score: fixture.score,
+                cardStatistics: fixture.cardStatistics,
+                penaltyScore: fixture.penaltyScore,
+                neutralVenue: fixture.neutralVenue,
               ),
             )
             .toList(growable: false),
@@ -160,6 +163,7 @@ abstract final class ClubIdentityMigrationEngine {
         competitionStates: state.competitionStates
             .map(
               (competition) => competition.copyWith(
+                nationalCupQualification: competition.nationalCupQualification?.remapIds(mapId),
                 participantClubIds: competition.participantClubIds
                     .map(mapId)
                     .toList(growable: false),

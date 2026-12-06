@@ -261,7 +261,7 @@ _MarketEntry? _entryForNegotiation(
         player: player,
         club: club,
         free: false,
-        seriesId: CompetitionCatalog.primarySeriesForClub(club.id).id,
+        seriesId: career.nationalLeagueIdForClub(club.id),
       );
     }
   }

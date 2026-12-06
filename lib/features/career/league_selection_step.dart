@@ -12,11 +12,17 @@ class LeagueSelectionStep extends StatelessWidget {
     required this.userClubId,
     required this.setup,
     required this.onChanged,
+    this.showNationalCupTest = false,
+    this.nationalCupTestSelected = false,
+    this.onNationalCupTestChanged,
   });
 
   final String userClubId;
   final CareerLeagueSetup setup;
   final ValueChanged<CareerLeagueSetup> onChanged;
+  final bool showNationalCupTest;
+  final bool nationalCupTestSelected;
+  final ValueChanged<bool>? onNationalCupTestChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +44,7 @@ class LeagueSelectionStep extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Escolha quanto do mundo será acompanhado neste save. A competição de liga do seu clube permanece sempre completa.',
+          'Escolha quanto do mundo será acompanhado neste save. A competição de liga do seu clube permanece sempre completa. Séries A, B e C conectadas permanecem carregadas. A Série D é opcional no modo Personalizado, incluída no Mundo amplo ou obrigatória para o clube da Série D.',
           style: TextStyle(color: AppColors.muted, height: 1.4),
         ),
         const SizedBox(height: 14),
@@ -68,6 +74,19 @@ class LeagueSelectionStep extends StatelessWidget {
             ),
           ),
         ),
+        if (showNationalCupTest)
+          SectionCard(
+            padding: const EdgeInsets.all(8),
+            child: SwitchListTile(
+              title: const Text('Copa Nacional — teste interno'),
+              subtitle: Text(CareerLeaguePlanner.supportsNationalCupTest(normalized)
+                  ? 'Use um save novo de teste. Formato e calendário ainda provisórios.'
+                  : 'Selecione Mundo amplo para testar a Copa.'),
+              value: nationalCupTestSelected && CareerLeaguePlanner.supportsNationalCupTest(normalized),
+              onChanged: CareerLeaguePlanner.supportsNationalCupTest(normalized)
+                  ? onNationalCupTestChanged : null,
+            ),
+          ),
         const SizedBox(height: 4),
         SectionCard(
           padding: const EdgeInsets.all(13),
@@ -181,10 +200,10 @@ class LeagueSelectionStep extends StatelessWidget {
                 for (final championship in country.championships)
                   for (final series in championship.series)
                     _LeagueTile(
-                      name: CompetitionCatalog.displayNameFor(series),
+                      name: series.careerEnabled ? CompetitionCatalog.displayNameFor(series) : '${CompetitionCatalog.displayNameFor(series)} — em preparação',
                       level: normalized.levelFor(series.id),
                       locked: series.id == userSeries.id,
-                      editable: normalized.preset == CareerWorldPreset.custom,
+                      editable: series.careerEnabled && normalized.preset == CareerWorldPreset.custom,
                       onLevel: (level) => onChanged(
                         CareerLeaguePlanner.normalize(
                           setup: normalized.withLevel(

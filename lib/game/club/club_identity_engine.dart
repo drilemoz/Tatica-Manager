@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../data/club_seed.dart';
+import '../../data/competition_catalog.dart';
 import '../../domain/career/manager_profile.dart';
 import '../../domain/club/club.dart';
 import '../../domain/club/club_identity.dart';
@@ -27,6 +28,12 @@ abstract final class ClubIdentityEngine {
 
   static ClubIdentityPack _rawDefaultPack() {
     final playerFactory = PlayerFactory(random: Random(_defaultPackSeed));
+    final secondDivisionFactory = PlayerFactory(random: Random(_defaultPackSeed + 1));
+    final thirdDivisionFactory = PlayerFactory(random: Random(_defaultPackSeed + 2));
+    final fourthDivisionFactory = PlayerFactory(random: Random(_defaultPackSeed + 3));
+    final thirdDivisionIds = seriesCClubSeeds2026.map((seed) => seed.id).toSet();
+    final firstDivisionIds = clubSeeds2026.map((seed) => seed.id).toSet();
+    final secondDivisionIds = seriesBClubSeeds2026.map((seed) => seed.id).toSet();
     final clubs = <ClubIdentity>[];
     for (final seed in clubSeeds) {
       final club = seed.toClub();
@@ -41,10 +48,17 @@ abstract final class ClubIdentityEngine {
           homeKit: club.homeKit,
           awayKit: club.awayKit,
           thirdKit: club.thirdKit,
-          players: playerFactory.generateSquad(
+          players: (firstDivisionIds.contains(seed.id)
+              ? playerFactory
+              : secondDivisionIds.contains(seed.id)
+                  ? secondDivisionFactory
+                  : thirdDivisionIds.contains(seed.id)
+                      ? thirdDivisionFactory
+                      : fourthDivisionFactory).generateSquad(
             clubId: club.id,
             clubReputation: club.reputation,
             season: 2026,
+            salaryPercent: CompetitionCatalog.economyFor(CompetitionCatalog.primarySeriesForClub(club.id).id).initialSalaryPercent,
           ),
         ),
       );
@@ -73,6 +87,113 @@ abstract final class ClubIdentityEngine {
   }
 
   static ClubIdentityPack defaultPack() => _rawDefaultPack();
+
+  /// Atualiza somente um banco padrão antigo completo; saves nunca são expandidos.
+  static ClubIdentityPack upgradeStoredDefaultPack(ClubIdentityPack stored) {
+    final defaults = defaultPack();
+    final incomingIds = stored.clubs.map((club) => club.clubId).toSet();
+    final firstIds = clubSeeds2026.map((seed) => seed.id).toSet();
+    final firstTwoIds = {...firstIds, ...seriesBClubSeeds2026.map((seed) => seed.id)};
+    final firstThreeIds = {...firstTwoIds, ...seriesCClubSeeds2026.map((seed) => seed.id)};
+    final oldIds = switch (incomingIds.length) {
+      20 => firstIds,
+      40 => firstTwoIds,
+      60 => firstThreeIds,
+      _ => <String>{},
+    };
+    if (oldIds.isEmpty || stored.clubs.length != oldIds.length ||
+        !incomingIds.containsAll(oldIds)) {
+      return normalizeAndValidatePack(stored, fallbackPack: defaults);
+    }
+    final oldManagers = stored.managers;
+    final usedNames = stored.clubs.map((club) => _cleanText(club.name).toLowerCase()).toSet();
+    final usedShortNames = stored.clubs.map((club) => club.shortName.trim().toUpperCase()).toSet();
+    final additions = <ClubIdentity>[];
+    for (final club in defaults.clubs.where((club) => !oldIds.contains(club.clubId))) {
+      var name = club.name;
+      var shortName = club.shortName;
+      var index = 1;
+      while (!usedNames.add(name.toLowerCase())) {
+        name = 'Clube ${club.clubId}-$index';
+        index++;
+      }
+      index = 0;
+      while (!usedShortNames.add(shortName)) {
+        shortName = 'X${(int.parse(club.clubId.split('-').last) + index * clubSeeds.length).toRadixString(36).toUpperCase().padLeft(3, '0')}';
+        index++;
+      }
+      additions.add(club.copyWith(name: name, shortName: shortName));
+    }
+    return normalizeAndValidatePack(
+      ClubIdentityPack(
+        name: stored.name,
+        author: stored.author,
+        clubs: [...stored.clubs, ...additions],
+        freeAgents: stored.freeAgents,
+        managers: oldManagers == null ? null : [
+          ...oldManagers,
+          ...defaults.managers!.where((manager) => !oldIds.contains(manager.currentClubId)),
+        ],
+      ),
+      fallbackPack: defaults,
+    );
+  }
+
+  /// Importação de uma divisão inteira ou do banco completo. A validação
+  /// final continua global para detectar IDs, nomes e siglas em conflito.
+  static ClubIdentityPack mergeDivisionPack(
+    ClubIdentityPack current,
+    ClubIdentityPack incoming,
+  ) {
+    final expected = current.clubs.map((club) => club.clubId).toSet();
+    if (incoming.clubs.length == expected.length) {
+      return normalizeAndValidatePack(incoming, expectedIds: expected, fallbackPack: current);
+    }
+    final ids = incoming.clubs.map((club) => club.clubId).toSet();
+    final completeDivisionIds = {
+      for (final series in CompetitionCatalog.allSeries)
+        if (ids.containsAll(series.clubIds)) ...series.clubIds,
+    };
+    final matchesDivision = ids.isNotEmpty &&
+        completeDivisionIds.length == ids.length && completeDivisionIds.containsAll(ids);
+    if (ids.length != incoming.clubs.length ||
+        !expected.containsAll(ids) || !matchesDivision) {
+      throw const FormatException('Importe o banco completo ou todos os clubes das divisões selecionadas.');
+    }
+    final imported = {for (final club in incoming.clubs) club.clubId: club};
+    final incomingManagers = incoming.managers;
+    if (incomingManagers != null && incomingManagers.any((manager) => !ids.contains(manager.currentClubId))) {
+      throw const FormatException('Um pacote de divisão só pode conter técnicos dos clubes dessa divisão.');
+    }
+    final replacedManagerClubs = incomingManagers?.map((manager) => manager.currentClubId).toSet() ?? <String?>{};
+    return normalizeAndValidatePack(
+      ClubIdentityPack(
+        name: current.name,
+        author: current.author,
+        clubs: [for (final club in current.clubs) imported[club.clubId] ?? club],
+        freeAgents: current.freeAgents,
+        managers: incomingManagers == null ? current.managers : [
+          ...?current.managers?.where((manager) => !replacedManagerClubs.contains(manager.currentClubId)),
+          ...incomingManagers,
+        ],
+      ),
+      expectedIds: expected,
+      fallbackPack: current,
+    );
+  }
+
+  /// Seleciona o padrão de uma carreira sem injetar clubes ou técnicos novos.
+  static ClubIdentityPack defaultPackFor(Iterable<String> clubIds) {
+    final ids = clubIds.toSet();
+    final defaults = defaultPack();
+    return ClubIdentityPack(
+      name: defaults.name,
+      clubs: defaults.clubs.where((club) => ids.contains(club.clubId)).toList(),
+      managers: defaults.managers?.where((manager) => ids.contains(manager.currentClubId)).toList(),
+      freeAgents: defaults.freeAgents,
+    );
+  }
+
 
   static Club applyIdentityToClub(Club base, ClubIdentity identity) {
     final homeKit = identity.homeKit ?? base.homeKit;

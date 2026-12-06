@@ -7,12 +7,18 @@ on:
       - flutter-rebuild-stage1
   pull_request:
   workflow_dispatch:
+    inputs:
+      national_cup_test:
+        description: 'APK de teste interno da Copa Nacional (sem publicar release)'
+        type: boolean
+        default: false
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: flutter-ci-${{ github.ref }}
+  group: flutter-ci-${{ github.ref }}-${{ inputs.national_cup_test == true }}
   cancel-in-progress: true
 
 jobs:
@@ -128,6 +134,7 @@ jobs:
           TATICA_KEY_ALIAS: ${{ secrets.TATICA_KEY_ALIAS }}
           TATICA_KEY_PASSWORD: ${{ secrets.TATICA_KEY_PASSWORD }}
           UPDATE_REPOSITORY: ${{ github.repository }}
+          NATIONAL_CUP_TEST: ${{ inputs.national_cup_test == true }}
         shell: bash
         run: |
           mkdir -p dist
@@ -135,7 +142,7 @@ jobs:
           for spec in 'android-arm:armeabi-v7a' 'android-arm64:arm64-v8a' 'android-x64:x86_64' 'android-arm,android-arm64,android-x64:universal'; do
             target="${spec%:*}"
             abi="${spec##*:}"
-            TATICA_BUILD_ABI="$abi" flutter build apk --release --no-pub --target-platform="$target" --dart-define="UPDATE_REPOSITORY=$UPDATE_REPOSITORY"
+            TATICA_BUILD_ABI="$abi" flutter build apk --release --no-pub --target-platform="$target" --dart-define="UPDATE_REPOSITORY=$UPDATE_REPOSITORY" --dart-define="TATICA_NATIONAL_CUP_TEST=$NATIONAL_CUP_TEST"
             cp build/app/outputs/flutter-apk/app-release.apk "dist/TaticaManager-$abi.apk"
           done
 
@@ -145,7 +152,7 @@ jobs:
       - name: Upload APK armeabi-v7a
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: TaticaManager-${{ steps.version.outputs.release }}-armeabi-v7a
+          name: TaticaManager-${{ steps.version.outputs.release }}${{ inputs.national_cup_test == true && '-copa-teste' || '' }}-armeabi-v7a
           path: dist/TaticaManager-armeabi-v7a.apk
           if-no-files-found: error
           retention-days: 30
@@ -153,7 +160,7 @@ jobs:
       - name: Upload APK arm64-v8a
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: TaticaManager-${{ steps.version.outputs.release }}-arm64-v8a
+          name: TaticaManager-${{ steps.version.outputs.release }}${{ inputs.national_cup_test == true && '-copa-teste' || '' }}-arm64-v8a
           path: dist/TaticaManager-arm64-v8a.apk
           if-no-files-found: error
           retention-days: 30
@@ -161,7 +168,7 @@ jobs:
       - name: Upload APK x86_64
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: TaticaManager-${{ steps.version.outputs.release }}-x86_64
+          name: TaticaManager-${{ steps.version.outputs.release }}${{ inputs.national_cup_test == true && '-copa-teste' || '' }}-x86_64
           path: dist/TaticaManager-x86_64.apk
           if-no-files-found: error
           retention-days: 30
@@ -169,13 +176,13 @@ jobs:
       - name: Upload APK universal
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: TaticaManager-${{ steps.version.outputs.release }}-universal
+          name: TaticaManager-${{ steps.version.outputs.release }}${{ inputs.national_cup_test == true && '-copa-teste' || '' }}-universal
           path: dist/TaticaManager-universal.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Preparar artefato para publicação oficial
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.signing.outputs.persistent == 'true'
+        if: inputs.national_cup_test != true && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.signing.outputs.persistent == 'true'
         uses: actions/upload-artifact@v7.0.1
         with:
           name: official-release
@@ -190,7 +197,7 @@ jobs:
   publish:
     name: Publicar GitHub Release
     needs: android
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.android.outputs.persistent == 'true'
+    if: inputs.national_cup_test != true && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.android.outputs.persistent == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

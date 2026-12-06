@@ -1,3 +1,4 @@
+import '../competition/opening_group_engine.dart';
 import 'dart:math';
 
 import '../../data/competition_catalog.dart';
@@ -10,6 +11,7 @@ import '../../domain/player/player.dart';
 import '../../domain/season/career_event.dart';
 import '../../domain/season/career_state.dart';
 import '../../domain/season/competition_state.dart';
+import '../../domain/season/league_loading.dart';
 import '../../domain/transfer/market_career.dart';
 import '../contract/contract_engine.dart';
 import '../cpu/cpu_pre_contract_engine.dart';
@@ -17,6 +19,10 @@ import '../cpu/cpu_loan_market_engine.dart';
 import '../contract/contract_lifecycle_engine.dart';
 import '../competition/competition_calendar_engine.dart';
 import '../competition/competition_schedule_engine.dart';
+import '../competition/division_progression_engine.dart';
+import '../competition/reserve_club_pool.dart';
+import '../competition/competition_state_engine.dart';
+import '../competition/national_cup_career_engine.dart';
 import '../finance/club_administration_engine.dart';
 import '../finance/finance_engine.dart';
 import '../transfer/market_career_engine.dart';
@@ -31,6 +37,18 @@ import 'career_news_archive.dart';
 import 'inbox_engine.dart';
 
 abstract final class SeasonEngine {
+  /// Provisional regional continuity: survivors retain their slots. Incoming
+  /// clubs fill vacancies by permanent ID until geographic seeding is available.
+  static List<String> _retainGroupSlots(List<String> previous, Set<String> next) {
+    final incoming = next.difference(previous.toSet()).toList()..sort();
+    var cursor = 0;
+    final ordered = [for (final id in previous) next.contains(id) ? id : incoming[cursor++]];
+    if (cursor != incoming.length || ordered.toSet().length != next.length) {
+      throw StateError('Reposição de grupos incompatível.');
+    }
+    return ordered;
+  }
+
   static SeasonSummary summaryFor(CareerState state) {
     final userStanding =
         state.standings.firstWhere((row) => row.clubId == state.userClubId);
@@ -52,6 +70,9 @@ abstract final class SeasonEngine {
       throw StateError('A temporada ainda não terminou.');
     }
 
+    // Do not close a corrupted cup merely because the fixture count matches.
+    state = NationalCupCareerEngine.schedule(state);
+    final memberships = DivisionProgressionEngine.nextMembership(state);
     final summary = summaryFor(state);
     final nextSeason = state.season + 1;
     final random = Random(nextSeason * 997);
@@ -79,41 +100,47 @@ abstract final class SeasonEngine {
 
     // A temporada muda primeiro e o mesmo reconciliador usado no avanço diário
     // aplica a única regra de vencimento: endSeason < temporada atual.
+    final existingIds = evolvedClubs.map((c) => c.id).toSet();
+    final newIds = memberships.values.expand((ids) => ids).where((id) => !existingIds.contains(id)).toSet().toList()..sort();
+    final reserves = newIds.isEmpty ? (clubs: <Club>[], managers: <ManagerProfile>[]) : ReserveClubPool.prepare(qualifiedIds: newIds, activeClubIds: existingIds,
+      registeredClubs: evolvedClubs, registeredManagers: closed.managers, season: nextSeason);
     final lifecycle = ContractLifecycleEngine.reconcile(
       closed.copyWith(
         season: nextSeason,
-        clubs: evolvedClubs,
+        clubs: [...evolvedClubs, ...reserves.clubs],
+        managers: [...closed.managers, ...reserves.managers],
         freeAgents: [...closed.freeAgents],
       ),
     );
     final protectedReleasedIds = lifecycle.releasedPlayerIds;
     final competitionClubsSnapshot = lifecycle.state.clubs;
     final generatedFixtures = <MatchFixture>[];
-    final competitionStates = <CompetitionSeasonState>[];
+    var competitionStates = <CompetitionSeasonState>[];
     for (final previous in state.competitionStates) {
       if (!state.leagueSetup.isLoaded(previous.competitionId)) continue;
       final definition = CompetitionCatalog.competitionByIdOrNull(
         previous.competitionId,
       );
       if (definition == null) continue;
-      final participantIds = previous.participantClubIds.toSet();
+      final participantIds = memberships[previous.competitionId] ?? previous.participantClubIds.toSet();
       final competitionClubs = competitionClubsSnapshot
           .where((club) => participantIds.contains(club.id))
           .toList(growable: false);
       if (competitionClubs.length < 2) continue;
+      final orderedIds = definition.groupKnockoutRules == null ? competitionClubs.map((c) => c.id).toList() :
+          _retainGroupSlots(previous.participantClubIds, participantIds);
       final competitionFixtures = CompetitionScheduleEngine.generate(
         competition: definition,
         clubs: competitionClubs,
         season: nextSeason,
+        orderedClubIds: orderedIds,
       );
       generatedFixtures.addAll(competitionFixtures);
-      final participantClubIds =
-          competitionClubs.map((club) => club.id).toList(growable: false);
+      final participantClubIds = orderedIds;
       final initialStandings = definition.format.hasLeagueTable
           ? LeagueEngine.initialStandings(competitionClubs)
           : const <Standing>[];
-      competitionStates.add(
-        CompetitionSeasonState(
+      final initialState = CompetitionSeasonState(
           competitionId: definition.id,
           participantClubIds: participantClubIds,
           standings: initialStandings,
@@ -127,16 +154,21 @@ abstract final class SeasonEngine {
                   ),
                 ]
               : const [],
-        ),
-      );
+        );
+      competitionStates.add(definition.groupKnockoutRules == null && !OpeningGroupEngine.isGrouped(competitionFixtures) ? initialState :
+        CompetitionStateEngine.rebuild(state: initialState, clubs: competitionClubs, fixtures: competitionFixtures));
     }
-    final fixtures = CompetitionCalendarEngine.resolveClubConflicts(
+    var fixtures = CompetitionCalendarEngine.resolveClubConflicts(
       generatedFixtures,
     );
+    final newPrimaryId = competitionStates.where((item) => item.participantClubIds.contains(state.userClubId) && CompetitionCatalog.competitionByIdOrNull(item.competitionId)?.scope == CompetitionScope.nationalLeague).firstOrNull?.competitionId ?? state.primaryCompetitionId;
+    final nextSetup = state.leagueSetup.preset == CareerWorldPreset.fast && newPrimaryId != state.primaryCompetitionId
+        ? state.leagueSetup.withLevel(state.primaryCompetitionId, LeagueLoadLevel.background).ensureFull(newPrimaryId)
+        : state.leagueSetup.ensureFull(newPrimaryId);
     final primaryState = competitionStates.firstWhere(
-      (item) => item.competitionId == state.primaryCompetitionId,
+      (item) => item.competitionId == newPrimaryId,
       orElse: () => CompetitionSeasonState(
-        competitionId: state.primaryCompetitionId,
+        competitionId: newPrimaryId,
         participantClubIds: state.primaryCompetitionClubIds.toList(),
         standings: LeagueEngine.initialStandings(
           competitionClubsSnapshot
@@ -145,6 +177,20 @@ abstract final class SeasonEngine {
         ),
       ),
     );
+    if (state.leagueSetup.isLoaded(NationalCupCareerEngine.id)) {
+      final special = <String>[
+        for (final r in closed.competitionHistory)
+          if (r.season == state.season && (r.competitionId == 'br-series-c' || r.competitionId == 'br-series-d'))
+            ...r.rankedClubIds.take(2),
+      ];
+      final cupWorld = NationalCupCareerEngine.initialize(lifecycle.state.copyWith(
+        currentDate: yearStart, primaryCompetitionId: newPrimaryId,
+        leagueSetup: nextSetup, fixtures: fixtures, competitionStates: competitionStates,
+        standings: primaryState.standings, roundIndex: primaryState.roundIndex,
+      ), seed: nextSeason * 997, specialCandidates: special);
+      fixtures = cupWorld.fixtures;
+      competitionStates = cupWorld.competitionStates;
+    }
     final initialDate = CareerCalendarEngine.initialDateFor(
       fixtures: fixtures,
       userClubId: state.userClubId,
@@ -154,6 +200,8 @@ abstract final class SeasonEngine {
     // A data de chegada ainda não é cobrada: será paga no próximo avanço.
     final prepared = _accountUntil(
       lifecycle.state.copyWith(
+        primaryCompetitionId: newPrimaryId,
+        leagueSetup: nextSetup,
         roundIndex: primaryState.roundIndex,
         fixtures: fixtures,
         standings: primaryState.standings,
@@ -162,7 +210,16 @@ abstract final class SeasonEngine {
       initialDate,
       offseasonEvents,
     );
-    final newSeasonEvents = <CareerEvent>[];
+    final newSeasonEvents = <CareerEvent>[
+      if (newPrimaryId != state.primaryCompetitionId)
+        CareerEvent(
+          id: 'division-change-$nextSeason-${state.userClubId}',
+          date: initialDate, type: CareerEventType.info,
+          title: 'Mudança de divisão',
+          message: 'O clube disputará ${CompetitionCatalog.displayNameForId(newPrimaryId)} na temporada $nextSeason.',
+          clubId: state.userClubId,
+        ),
+    ];
     final replenished = _replenishSquads(
       prepared, protectedReleasedIds, random, newSeasonEvents,
     );
@@ -229,7 +286,10 @@ abstract final class SeasonEngine {
       clearLastMatch: true,
     );
     final initialized = ClubAdministrationEngine.ensureInitialized(
-      InboxEngine.appendEvents(next, [...offseasonEvents, ...newSeasonEvents, seasonStarted]),
+      InboxEngine.appendEvents(
+        ClubAdministrationEngine.applySeasonTransferLimits(next),
+        [...offseasonEvents, ...newSeasonEvents, seasonStarted],
+      ),
     );
     final reconciled = MarketCareerEngine.reconcileTransferBudgets(
       ClubAdministrationEngine.reconcileBudgets(initialized),

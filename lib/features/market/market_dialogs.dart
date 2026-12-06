@@ -84,7 +84,7 @@ class _MarketFiltersSheetState extends State<_MarketFiltersSheet> {
                 decoration: const InputDecoration(labelText: 'Liga'),
                 items: [
                   const DropdownMenuItem<String?>(value: null, child: Text('Todas')),
-                  ...CompetitionCatalog.allSeries.map(
+                  ...CompetitionCatalog.allSeries.where((series) => series.careerEnabled).map(
                     (series) => DropdownMenuItem<String?>(
                       value: series.id,
                       child: Text(CompetitionCatalog.displayNameFor(series)),

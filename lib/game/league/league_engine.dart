@@ -1,6 +1,7 @@
 import '../../domain/club/club.dart';
 import '../../domain/league/standing.dart';
 import '../../domain/match/match_models.dart';
+import 'competition_tiebreak.dart';
 
 class LeagueScheduleReport {
   const LeagueScheduleReport({
@@ -82,7 +83,7 @@ abstract final class LeagueEngine {
     final secondHalf = <MatchFixture>[];
     for (final fixture in firstHalf) {
       final round = fixture.round + clubs.length - 1;
-      final matchIndex = secondHalf.where((m) => m.round == round).length + 1;
+      final matchIndex = secondHalf.length % matchesPerRound + 1;
       final roundDate = roundDates[round - 1];
       final kickoff = _kickoffFor(roundDate, matchIndex - 1);
       secondHalf.add(
@@ -153,7 +154,7 @@ abstract final class LeagueEngine {
     List<Club> clubs,
     List<MatchFixture> fixtures,
   ) {
-    final played = fixtures.where((fixture) => fixture.played).toList();
+    final played = fixtures.where((fixture) => fixture.played && fixture.stageId == 'main').toList();
     if (played.isEmpty) return {for (final club in clubs) club.id: 0};
     final latestRound = played.map((fixture) => fixture.round).reduce((a, b) => a > b ? a : b);
     if (latestRound <= 1) return {for (final club in clubs) club.id: 0};
@@ -177,12 +178,12 @@ abstract final class LeagueEngine {
     };
   }
 
-  static List<Standing> rebuildStandings(List<Club> clubs, List<MatchFixture> fixtures) {
+  static List<Standing> rebuildStandings(List<Club> clubs, List<MatchFixture> fixtures, {String stageId = 'main'}) {
     final rows = <String, Standing>{
       for (final club in clubs) club.id: Standing(clubId: club.id, clubName: club.name),
     };
 
-    for (final fixture in fixtures.where((fixture) => fixture.played && fixture.score != null)) {
+    for (final fixture in fixtures.where((fixture) => fixture.played && fixture.score != null && fixture.stageId == stageId)) {
       final home = rows[fixture.homeClubId];
       final away = rows[fixture.awayClubId];
       final score = fixture.score;
@@ -214,6 +215,12 @@ abstract final class LeagueEngine {
       rows[away.clubId] = nextAway;
     }
 
+    final phase = fixtures.where((f) => f.stageId == stageId).toList();
+    // For old saves with incomplete per-match cards keep the legacy ordering.
+    final seriesC = phase.isNotEmpty && phase.first.competitionId == 'br-series-c' &&
+        CompetitionTiebreak.hasCompleteCards(phase);
+    final cards = seriesC ? CompetitionTiebreak.cards(phase) : const <String, (int, int)>{};
+    final seed = phase.isEmpty ? '' : '${phase.first.competitionId}|${phase.first.date.year}|$stageId';
     final sorted = rows.values.toList()..sort(_comparePrimary);
     final output = <Standing>[];
     var index = 0;
@@ -224,8 +231,34 @@ abstract final class LeagueEngine {
         end++;
       }
       final tied = sorted.sublist(index, end);
-      if (tied.length == 2) {
-        final direct = _compareHeadToHead(tied.first, tied.last, fixtures);
+      if (seriesC && tied.length > 1) {
+        // Art. 16: no head-to-head in the opening phase. Art. 20:
+        // exactly two tied clubs in a group, aggregate goals over both legs.
+        var direct = 0;
+        if (stageId == 'promotion-groups' && tied.length == 2) {
+          final a = tied.first.clubId;
+          final b = tied.last.clubId;
+          final games = phase.where((f) => f.played && f.score != null &&
+              ((f.homeClubId == a && f.awayClubId == b) ||
+               (f.homeClubId == b && f.awayClubId == a))).toList();
+          if (games.length == 2 && games.first.homeClubId != games.last.homeClubId) {
+            final difference = games.fold<int>(0, (sum, f) => sum +
+                (f.homeClubId == a ? f.score!.home - f.score!.away : f.score!.away - f.score!.home));
+            direct = -difference.sign;
+          }
+        }
+        if (direct > 0) {
+          final first = tied[0];
+          tied[0] = tied[1];
+          tied[1] = first;
+        } else if (direct == 0) {
+          tied.sort((a, b) {
+            final card = CompetitionTiebreak.compareCards(a.clubId, b.clubId, cards);
+            return card != 0 ? card : CompetitionTiebreak.draw(a.clubId, b.clubId, seed);
+          });
+        }
+      } else if (tied.length == 2) {
+        final direct = _compareHeadToHead(tied.first, tied.last, fixtures, stageId);
         if (direct > 0) {
           final tmp = tied[0];
           tied[0] = tied[1];
@@ -256,7 +289,7 @@ abstract final class LeagueEngine {
 
   static String _primaryKey(Standing row) => '${row.points}|${row.wins}|${row.goalDifference}|${row.goalsFor}';
 
-  static int _compareHeadToHead(Standing a, Standing b, List<MatchFixture> fixtures) {
+  static int _compareHeadToHead(Standing a, Standing b, List<MatchFixture> fixtures, String stageId) {
     var aPoints = 0;
     var bPoints = 0;
     var aGoals = 0;
@@ -264,7 +297,7 @@ abstract final class LeagueEngine {
     var matches = 0;
 
     for (final fixture in fixtures) {
-      if (!fixture.played || fixture.score == null) continue;
+      if (!fixture.played || fixture.score == null || fixture.stageId != stageId) continue;
       final direct = (fixture.homeClubId == a.clubId && fixture.awayClubId == b.clubId) ||
           (fixture.homeClubId == b.clubId && fixture.awayClubId == a.clubId);
       if (!direct) continue;

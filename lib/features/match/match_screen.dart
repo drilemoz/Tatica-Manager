@@ -297,7 +297,7 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
             LiveRoundTicker(
               round: live.fixture.round,
               alert: _roundAlertText(career),
-              venue: home.stadium.name,
+              venue: live.fixture.venueLabel(home.stadium.name),
               onOpenRound: () => _showRound(context, career, live),
             ),
             Expanded(

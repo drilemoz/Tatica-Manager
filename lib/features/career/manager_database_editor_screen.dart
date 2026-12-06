@@ -293,7 +293,7 @@ class _ManagerDatabaseEditorScreenState extends State<ManagerDatabaseEditorScree
       accent: AppColors.warning,
     );
     if (!confirmed || !mounted) return;
-    final defaults = ClubIdentityEngine.defaultPack().managers ?? const <ManagerProfile>[];
+    final defaults = ClubIdentityEngine.defaultPackFor(widget.pack.clubs.map((club) => club.clubId)).managers ?? const <ManagerProfile>[];
     setState(() {
       _managers = [...defaults];
       _selected.clear();

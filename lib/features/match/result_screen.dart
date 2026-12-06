@@ -11,6 +11,8 @@ import '../../domain/club/club.dart';
 import '../../domain/match/match_models.dart';
 import '../../domain/player/player.dart';
 import '../rewards/reward_widgets.dart';
+import '../../game/competition/national_cup_progress.dart';
+import '../../game/competition/staged_cup_rules.dart';
 
 class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key, required this.result});
@@ -54,6 +56,11 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         .toList()
       ..sort((a, b) => a.displayName.compareTo(b.displayName));
     final position = career.standings.indexWhere((row) => row.clubId == career.userClubId) + 1;
+    final isCup = fixture.competitionId == 'br-national-cup';
+    final tie = NationalCupProgress.decidedTie(fixture, career.fixtures);
+    final cupHasReturn = isCup && NationalCupRules.forSeason(fixture.date.year).phases.any(
+      (p) => p.id == fixture.stageId && p.legs == 2,
+    );
     final outcome = _outcome(career.userClubId, result);
     final playersById = <String, Player>{
       for (final player in home.squad) player.id: player,
@@ -63,7 +70,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     return PremiumScaffold(
       appBar: GameTopBar(
         title: 'Resumo da partida',
-        subtitle: 'Rodada ${fixture.round} • ${fullDate(fixture.date)}',
+        subtitle: isCup
+            ? 'Copa Nacional • ${NationalCupProgress.label(fixture.stageId)}'
+            : 'Rodada ${fixture.round} • ${fullDate(fixture.date)}',
       ),
       safeBottom: true,
       body: ListView(
@@ -105,6 +114,20 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                     ),
                   ],
                 ),
+                if (fixture.penaltyScore != null) ...[
+                  const SizedBox(height: 8),
+                  Text('Pênaltis: ${fixture.penaltyScore!.display}',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
+                if (tie != null) ...[
+                  const SizedBox(height: 8),
+                  if (fixture.leg == 2) Text('Agregado: ${tie.aggregate.display}'),
+                  Text(tie.winnerId == career.userClubId
+                      ? (fixture.stageId == 'final' ? 'CAMPEÃO' : 'CLASSIFICADO')
+                      : (fixture.stageId == 'final' ? 'VICE-CAMPEÃO' : 'ELIMINADO'),
+                    style: TextStyle(fontWeight: FontWeight.w900,
+                      color: tie.winnerId == career.userClubId ? AppColors.green : AppColors.danger)),
+                ],
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -112,7 +135,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                     const SizedBox(width: 10),
                     Metric(label: 'Final', value: result.score.display),
                     const SizedBox(width: 10),
-                    Metric(label: 'Posição', value: position > 0 ? '$positionº' : '—'),
+                    if (!isCup) Metric(label: 'Posição', value: position > 0 ? '$positionº' : '—'),
+                    if (isCup) Metric(label: 'Jogo', value: cupHasReturn ? (fixture.leg == 2 ? 'Volta' : 'Ida') : 'Único'),
                   ],
                 ),
               ],

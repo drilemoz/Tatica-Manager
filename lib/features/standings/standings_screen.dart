@@ -1,3 +1,4 @@
+import '../../game/competition/opening_group_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,7 +7,11 @@ import '../../app/widgets/common.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/competition_catalog.dart';
 import '../../game/league/league_engine.dart';
+import '../../game/competition/division_progression_engine.dart';
+import '../../game/competition/promotion_group_engine.dart';
+import '../../game/competition/group_knockout_progression_engine.dart';
 import '../clubs/club_profile_screen.dart';
+import 'national_cup_screen.dart';
 
 class StandingsScreen extends ConsumerStatefulWidget {
   const StandingsScreen({super.key});
@@ -18,6 +23,8 @@ class StandingsScreen extends ConsumerStatefulWidget {
 class _StandingsScreenState extends ConsumerState<StandingsScreen> {
   static const _continentalSecondary = Color(0xFF55A8FF);
   String? _selectedSeriesId;
+  String? _selectedGroupId;
+  String? _selectedKnockoutStage;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +40,7 @@ class _StandingsScreenState extends ConsumerState<StandingsScreen> {
     final fallback = CompetitionCatalog.seriesById(career.primaryCompetitionId);
     final series = availableSeries.firstWhere(
       (item) => item.id == _selectedSeriesId,
-      orElse: () => availableSeries.isEmpty ? fallback : availableSeries.first,
+      orElse: () => availableSeries.firstWhere((item) => item.id == career.primaryCompetitionId, orElse: () => fallback),
     );
     final competitionName = CompetitionCatalog.displayNameFor(series);
     final competitionState = career.competitionStateFor(series.id);
@@ -42,12 +49,62 @@ class _StandingsScreenState extends ConsumerState<StandingsScreen> {
         .where((club) => seriesClubIds.contains(club.id))
         .toList(growable: false);
     final seriesFixtures = career.fixturesForCompetition(series.id);
-    final movements = LeagueEngine.positionMovement(
-      seriesClubs,
-      seriesFixtures,
-    );
-    final standings = competitionState.standings;
+    final knockout = series.groupKnockoutRules;
+    final groupedOpening = OpeningGroupEngine.isGrouped(seriesFixtures);
+    final groupTables = groupedOpening
+        ? competitionState.stages.where((s) => s.id == 'main').firstOrNull?.standingsByGroup
+        : knockout == null || competitionState.stages.isEmpty
+          ? null : competitionState.stages.first.standingsByGroup;
+    final groupIds = groupTables?.keys.toList() ?? <String>[];
+    final defaultGroup = groupTables?.entries.where((e) => e.value.any((r) => r.clubId == career.userClubId)).firstOrNull?.key
+        ?? groupIds.firstOrNull;
+    final selectedGroup = _selectedGroupId == 'overall' || groupIds.contains(_selectedGroupId)
+        ? _selectedGroupId : defaultGroup;
+    final standings = groupTables?[selectedGroup] ?? competitionState.standings;
+    final movements = knockout == null && !groupedOpening ? LeagueEngine.positionMovement(seriesClubs, seriesFixtures) : <String, int>{};
+    final knockoutStages = competitionState.stages.where((s) => s.id != 'groups' && knockout != null).toList();
+    final selectedStage = knockoutStages.any((s) => s.id == _selectedKnockoutStage)
+        ? _selectedKnockoutStage : knockoutStages.lastOrNull?.id;
+    const stageLabels = {'round-64': 'Segunda fase', 'round-32': 'Terceira fase',
+      'round-16': 'Oitavas de final', 'quarterfinal': 'Quartas de final',
+      'semifinal': 'Semifinais', 'access-playoff': 'Playoffs de acesso', 'final': 'Final'};
+    final dOutcome = knockout != null && competitionState.completed
+        ? GroupKnockoutProgressionEngine.outcome(competition: series,
+          orderedClubIds: competitionState.participantClubIds, clubs: seriesClubs,
+          fixtures: seriesFixtures, season: career.season) : null;
     final showSerieAZones = series.id == 'br-series-a';
+    final rules = series.divisionRules;
+    final descent = series.id == 'br-series-c' && career.leagueSetup.isLoaded('br-series-d')
+        ? series.exchangeValue(series.plannedRelegationCounts, career.season) ?? 2
+        : rules?.relegationPlaces ?? 0;
+    final showPromotion = (rules?.directPromotionPlaces ?? 0) > 0;
+    final groupRules = rules?.promotionGroups;
+    final groupStages = competitionState.stages.where((s) => s.id == PromotionGroupEngine.groupStage);
+    final groups = groupStages.isEmpty ? null : groupStages.first;
+    final finals = seriesFixtures.where((f) => f.stageId == PromotionGroupEngine.finalStage).toList();
+    final champion = PromotionGroupEngine.champion(finals);
+    final finalRanking = groupRules != null && groups != null && competitionState.completed
+        ? PromotionGroupEngine.finalRanking(groupRules, groups, competitionState.standings, finals, fixtures: seriesFixtures) : const <String>[];
+    final history = career.competitionHistory.where((r) => r.competitionId == series.id).toList().reversed;
+    final promoted = groupRules != null && groups != null
+        ? PromotionGroupEngine.promoted(groupRules, groups) : <String>{};
+    String clubName(String id) => career.clubs.where((c) => c.id == id).firstOrNull?.name ?? id;
+    final playoffs = seriesFixtures.where((fixture) => fixture.stageId == DivisionProgressionEngine.playoffStage).toList();
+
+    final playoffWinners = <String>[];
+    for (final pair in rules?.promotionPlayoffs ?? const <PromotionPlayoffPair>[]) {
+      if (standings.length < pair.lowerRank) {
+        continue;
+      }
+      final higher = standings[pair.higherRank - 1].clubId;
+      final lower = standings[pair.lowerRank - 1].clubId;
+      final legs = playoffs.where((fixture) =>
+          {fixture.homeClubId, fixture.awayClubId}.containsAll([higher, lower])).toList();
+      final winner = DivisionProgressionEngine.playoffWinner(legs, higher, lower);
+      if (winner != null) {
+        playoffWinners.add(career.clubs.firstWhere((club) => club.id == winner).name);
+      }
+    }
 
     return PremiumScaffold(
       appBar: GameTopBar(
@@ -100,12 +157,28 @@ class _StandingsScreenState extends ConsumerState<StandingsScreen> {
                             ),
                           )
                           .toList(growable: false),
-                      onChanged: (value) => setState(() => _selectedSeriesId = value),
+                      onChanged: (value) => setState(() { _selectedSeriesId = value; _selectedGroupId = null; _selectedKnockoutStage = null; }),
                     ),
                   ],
                 ],
               ),
             ),
+            if (career.competitionStateOrNull('br-national-cup') != null)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.emoji_events_outlined),
+                label: const Text('Copa Nacional'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const NationalCupScreen(),
+                )),
+              ),
+            if ((knockout != null || groupedOpening) && groupIds.isNotEmpty)
+              SectionCard(padding: const EdgeInsets.all(10), child: DropdownButtonFormField<String>(
+                key: ValueKey('group-${series.id}-$selectedGroup'), initialValue: selectedGroup,
+                decoration: const InputDecoration(labelText: 'Grupo / campanha', isDense: true),
+                items: [for (final id in groupIds) DropdownMenuItem(value: id, child: Text('Grupo $id')),
+                  DropdownMenuItem(value: 'overall', child: Text(groupedOpening ? 'Ordem de vagas' : competitionState.completed ? 'Classificação final' : 'Campanha acumulada'))],
+                onChanged: (value) => setState(() => _selectedGroupId = value),
+              )),
             const SizedBox(height: 8),
             SectionCard(
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
@@ -132,7 +205,11 @@ class _StandingsScreenState extends ConsumerState<StandingsScreen> {
                       (item) => item.id == standing.clubId,
                     );
                     final isUser = club.id == career.userClubId;
-                    final zone = showSerieAZones ? _zoneColor(entry.key) : null;
+                    final zone = groupedOpening ? (entry.key < (selectedGroup == 'overall' ? 8 : 4) ? _continentalSecondary :
+                        entry.key >= standings.length - (selectedGroup == 'overall' ? 6 : 3) ? AppColors.danger : null) : knockout != null ? (selectedGroup != 'overall' && entry.key < knockout.qualifiersPerGroup ? _continentalSecondary : selectedGroup == 'overall' && (dOutcome?.promotedClubIds.contains(standing.clubId) ?? false) ? AppColors.green : null) : showSerieAZones ? _zoneColor(entry.key) :
+                        rules != null && (showPromotion || groupRules != null) ? (entry.key < rules.directPromotionPlaces ? AppColors.green :
+                          (rules.promotionPlayoffs.any((pair) => pair.higherRank == entry.key + 1 || pair.lowerRank == entry.key + 1) || (groupRules?.seedRanks.any((ranks) => ranks.contains(entry.key + 1)) ?? false)) ? _continentalSecondary :
+                          entry.key >= standings.length - descent ? AppColors.danger : null) : null;
                     final movement = movements[standing.clubId] ?? 0;
                     return DataRow(
                       color: WidgetStatePropertyAll(
@@ -215,6 +292,100 @@ class _StandingsScreenState extends ConsumerState<StandingsScreen> {
                 ),
               ),
             ),
+            if (knockout != null) ...[
+              const SizedBox(height: 8),
+              const SectionCard(padding: EdgeInsets.all(12), child: Text('Quatro classificados por grupo • seis acessos à Série C')),
+              if (knockoutStages.isNotEmpty)
+                SectionCard(padding: const EdgeInsets.all(12), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    DropdownButtonFormField<String>(key: ValueKey('stage-$selectedStage'), initialValue: selectedStage,
+                      decoration: const InputDecoration(labelText: 'Fase eliminatória', isDense: true),
+                      items: [for (final stage in knockoutStages) DropdownMenuItem(value: stage.id, child: Text(stageLabels[stage.id] ?? stage.id))],
+                      onChanged: (value) => setState(() => _selectedKnockoutStage = value)),
+                    for (final f in seriesFixtures.where((f) => f.stageId == selectedStage))
+                      Padding(padding: const EdgeInsets.only(top: 6), child: Text(
+                        '${f.leg == 1 ? 'Ida' : 'Volta'}: ${clubName(f.homeClubId)} ${f.score?.display ?? 'x'} ${clubName(f.awayClubId)}${f.penaltyScore == null ? '' : ' • Pênaltis: ${f.penaltyScore!.display}'}')),
+                  ],
+                )),
+              if (dOutcome != null) SectionCard(padding: const EdgeInsets.all(12), child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Campeão: ${clubName(dOutcome.championId)}', style: const TextStyle(color: AppColors.green)),
+                  Text('Acessos: ${dOutcome.promotedClubIds.map(clubName).join(', ')}'),
+                ],
+              )),
+            ],
+            if (showPromotion) ...[
+              const SizedBox(height: 8),
+              SectionCard(
+                padding: const EdgeInsets.all(12),
+                child: Text('1º–2º: acesso direto • 3º–6º: playoffs • 17º–20º: ${career.leagueSetup.isLoaded('br-series-c') ? 'rebaixamento' : 'zona de descenso (divisão inferior não carregada)' }.'),
+              ),
+              if (playoffs.isNotEmpty)
+                SectionCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Playoffs de acesso', style: TextStyle(fontWeight: FontWeight.w900)),
+                      if (playoffWinners.isNotEmpty)
+                        Text('Acesso confirmado: ${playoffWinners.join(', ')}',
+                            style: const TextStyle(color: AppColors.green)),
+                      for (final fixture in playoffs)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text('${career.clubs.firstWhere((club) => club.id == fixture.homeClubId).shortName} ${fixture.score?.display ?? 'x'} ${career.clubs.firstWhere((club) => club.id == fixture.awayClubId).shortName} • ${fixture.leg == 1 ? 'Ida' : 'Volta'}'),
+                        ),
+
+                    ],
+                  ),
+                ),
+            ],
+            if (groupRules != null) ...[
+              const SizedBox(height: 8),
+              SectionCard(padding: const EdgeInsets.all(12), child: Text(
+                groupedOpening ? 'Quatro classificados e três na zona de descenso por grupo (regra provisória de 2028).' :
+                '1º–8º: quadrangulares • ${standings.length - descent + 1}º–${standings.length}º: ${career.leagueSetup.isLoaded('br-series-d') ? 'rebaixamento' : 'zona de descenso (Série D não carregada)'}.')),
+              if (groups != null)
+                for (final entry in groups.standingsByGroup.entries)
+                  SectionCard(padding: const EdgeInsets.all(12), child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(entry.key == 'group-1' ? 'Quadrangular B' : 'Quadrangular C', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      for (final row in entry.value)
+                        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(
+                          '${entry.value.indexOf(row) + 1}º ${clubName(row.clubId)} • ${row.points} pts • ${row.played} J${promoted.contains(row.clubId) ? ' • Acesso' : ''}')),
+                    ],
+                  )),
+              if (finals.isNotEmpty)
+                SectionCard(padding: const EdgeInsets.all(12), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Final', style: TextStyle(fontWeight: FontWeight.w900)),
+                    for (final f in finals)
+                      Text('${f.leg == 1 ? 'Ida' : 'Volta'}: ${clubName(f.homeClubId)} ${f.score?.display ?? 'x'} ${clubName(f.awayClubId)}${f.penaltyScore == null ? '' : ' • Pênaltis: ${f.penaltyScore!.display}'}'),
+                    if (champion != null) Text('Campeão: ${clubName(champion)}${finals.first.score!.home + finals.last.score!.away == finals.first.score!.away + finals.last.score!.home ? (finals.any((f) => f.penaltyScore != null) ? ' (nos pênaltis)' : ' (desempate legado)') : ''}', style: const TextStyle(color: AppColors.green)),
+                  ],
+                )),
+            ],
+            if (finalRanking.isNotEmpty)
+              SectionCard(padding: const EdgeInsets.all(12), child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Classificação final', style: TextStyle(fontWeight: FontWeight.w900)),
+                  for (var i = 0; i < finalRanking.length; i++)
+                    Text('${i + 1}º ${clubName(finalRanking[i])}'),
+                ],
+              )),
+            if (history.isNotEmpty)
+              SectionCard(padding: const EdgeInsets.all(12), child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Histórico da competição', style: TextStyle(fontWeight: FontWeight.w900)),
+                  for (final record in history.take(5)) ...[
+                    Text('${record.season} • Campeão: ${clubName(record.championId)}'),
+                    if (record.promotedClubIds.isNotEmpty)
+                      Text('Acesso: ${record.promotedClubIds.map(clubName).join(', ')}'),
+                  ],
+                ],
+              )),
             if (showSerieAZones) ...[
               const SizedBox(height: 8),
               const Row(

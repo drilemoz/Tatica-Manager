@@ -361,7 +361,7 @@ abstract final class ManagerCareerEngine {
     final candidates = CompetitionCatalog.allCompetitions.where(
       (competition) =>
           competition.format.hasLeagueTable &&
-          competition.clubIds.contains(clubId) &&
+          state.clubIdsForCompetition(competition.id).contains(clubId) &&
           state.leagueSetup.isLoaded(competition.id) &&
           state.competitionStateOrNull(competition.id) != null,
     );

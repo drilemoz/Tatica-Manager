@@ -1,6 +1,8 @@
 import '../domain/club/club.dart';
 import '../domain/club/club_identity.dart';
 
+part 'series_d_club_seed.dart';
+
 class ClubSeed {
   const ClubSeed({
     required this.id,
@@ -97,4 +99,51 @@ const clubSeeds2026 = <ClubSeed>[
   ClubSeed(id: 'br-club-020', name: 'União das Araucárias', nickname: 'Araucárias', shortName: 'UAR', reputation: 72, money: 22000000, budget: 17000000, fanBase: .60, primaryColor: 0xFF314A78, secondaryColor: 0xFFF2F2F2, stadium: 'Estádio das Araucárias', capacity: 17000),
 ];
 
-const clubSeeds = clubSeeds2026;
+/// Dados iniciais da segunda divisão; valores e identidades padrão fictícios.
+const seriesBClubSeeds2026 = <ClubSeed>[
+  ClubSeed(id: 'br-club-021', name: 'Belo Horizonte União', nickname: 'União Mineira', shortName: 'BHU', reputation: 68, money: 9000000, budget: 3000000, fanBase: 0.41, primaryColor: 0xFF147D4A, secondaryColor: 0xFFF4F4F4, stadium: 'Arena União Mineira', capacity: 16000),
+  ClubSeed(id: 'br-club-022', name: 'São João Atlético', nickname: 'São João', shortName: 'SJA', reputation: 64, money: 5000000, budget: 1666666, fanBase: 0.28, primaryColor: 0xFF303030, secondaryColor: 0xFFF4F4F4, stadium: 'Arena São João', capacity: 6500),
+  ClubSeed(id: 'br-club-023', name: 'Goiânia Rubro EC', nickname: 'Rubro Goiano', shortName: 'GRU', reputation: 72, money: 13000000, budget: 4333333, fanBase: 0.54, primaryColor: 0xFFB52232, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Rubro Goiano', capacity: 12500),
+  ClubSeed(id: 'br-club-024', name: 'Ilha Azul FC', nickname: 'Ilha Azul', shortName: 'IAZ', reputation: 69, money: 10000000, budget: 3333333, fanBase: 0.45, primaryColor: 0xFF245DB4, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Ilha Azul', capacity: 17500),
+  ClubSeed(id: 'br-club-025', name: 'Ribeirão União EC', nickname: 'Ribeirão', shortName: 'RBE', reputation: 65, money: 6000000, budget: 2000000, fanBase: 0.31, primaryColor: 0xFFAA2437, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Ribeirão', capacity: 15000),
+  ClubSeed(id: 'br-club-026', name: 'Fortaleza Alvinegro', nickname: 'Alvinegro', shortName: 'FAL', reputation: 74, money: 15000000, budget: 5000000, fanBase: 0.61, primaryColor: 0xFF242424, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Alvinegro', capacity: 36000),
+  ClubSeed(id: 'br-club-027', name: 'Maceió União FC', nickname: 'União Alagoana', shortName: 'MAU', reputation: 67, money: 8000000, budget: 2666666, fanBase: 0.38, primaryColor: 0xFFCC343A, secondaryColor: 0xFFF4F4F4, stadium: 'Arena União Alagoana', capacity: 17000),
+  ClubSeed(id: 'br-club-028', name: 'Carvoeiro EC', nickname: 'Carvoeiro', shortName: 'CAR', reputation: 71, money: 12000000, budget: 4000000, fanBase: 0.51, primaryColor: 0xFFE4BB30, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Carvoeiro', capacity: 19000),
+  ClubSeed(id: 'br-club-029', name: 'Cerrado Dourado FC', nickname: 'Dourado Central', shortName: 'CDF', reputation: 72, money: 13000000, budget: 4333333, fanBase: 0.54, primaryColor: 0xFF206C44, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Dourado Central', capacity: 27000),
+  ClubSeed(id: 'br-club-030', name: 'Atlético do Litoral CE', nickname: 'Litoral Cearense', shortName: 'ALC', reputation: 76, money: 17000000, budget: 5666666, fanBase: 0.68, primaryColor: 0xFF275DA8, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Litoral Cearense', capacity: 40000),
+  ClubSeed(id: 'br-club-031', name: 'Verde Goiano FC', nickname: 'Verde Goiano', shortName: 'VGO', reputation: 73, money: 14000000, budget: 4666666, fanBase: 0.58, primaryColor: 0xFF257C45, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Verde Goiano', capacity: 14500),
+  ClubSeed(id: 'br-club-032', name: 'Esportivo da Serra FC', nickname: 'Serra Verde', shortName: 'JSV', reputation: 71, money: 12000000, budget: 4000000, fanBase: 0.51, primaryColor: 0xFF36804C, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Serra Verde', capacity: 18000),
+  ClubSeed(id: 'br-club-033', name: 'Norte Paranaense EC', nickname: 'Norte', shortName: 'NPA', reputation: 64, money: 5000000, budget: 1666666, fanBase: 0.28, primaryColor: 0xFF4296CA, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Norte', capacity: 17000),
+  ClubSeed(id: 'br-club-034', name: 'Recife Mar Azul', nickname: 'União do Capibaribe', shortName: 'RNU', reputation: 68, money: 9000000, budget: 3000000, fanBase: 0.41, primaryColor: 0xFFBD3341, secondaryColor: 0xFFF4F4F4, stadium: 'Arena União do Capibaribe', capacity: 18000),
+  ClubSeed(id: 'br-club-035', name: 'Novo Vale FC', nickname: 'Novo Vale', shortName: 'NVF', reputation: 70, money: 11000000, budget: 3666666, fanBase: 0.48, primaryColor: 0xFFE1B52A, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Novo Vale', capacity: 12000),
+  ClubSeed(id: 'br-club-036', name: 'Ferroviário dos Campos', nickname: 'Ferroviário', shortName: 'FDC', reputation: 67, money: 8000000, budget: 2666666, fanBase: 0.38, primaryColor: 0xFF333333, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Ferroviário', capacity: 11000),
+  ClubSeed(id: 'br-club-037', name: 'Campinas Alvinegro', nickname: 'Alvinegro Campinas', shortName: 'CAL', reputation: 68, money: 9000000, budget: 3000000, fanBase: 0.41, primaryColor: 0xFF252525, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Alvinegro Campinas', capacity: 18000),
+  ClubSeed(id: 'br-club-038', name: 'ABC Paulista EC', nickname: 'ABC Paulista', shortName: 'ABC', reputation: 65, money: 6000000, budget: 2000000, fanBase: 0.31, primaryColor: 0xFFE1B339, secondaryColor: 0xFFF4F4F4, stadium: 'Arena ABC Paulista', capacity: 10000),
+  ClubSeed(id: 'br-club-039', name: 'Recife Rubro FC', nickname: 'Rubro Recife', shortName: 'RRF', reputation: 74, money: 15000000, budget: 5000000, fanBase: 0.61, primaryColor: 0xFFB52D38, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Rubro Recife', capacity: 26000),
+  ClubSeed(id: 'br-club-040', name: 'Vila do Cerrado EC', nickname: 'Vila Cerrado', shortName: 'VCE', reputation: 70, money: 11000000, budget: 3666666, fanBase: 0.48, primaryColor: 0xFFBC3942, secondaryColor: 0xFFF4F4F4, stadium: 'Arena Vila Cerrado', capacity: 11500),
+];
+
+const seriesCClubSeeds2026 = <ClubSeed>[
+  ClubSeed(id: 'br-club-041', name: 'Trilhos do Interior FC', nickname: 'Trilhos', shortName: 'TC41', reputation: 66, money: 4450000, budget: 890000, fanBase: 0.41, primaryColor: 0xFF873640, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Trilhos', capacity: 14000),
+  ClubSeed(id: 'br-club-042', name: 'Rio das Florestas EC', nickname: 'Florestas', shortName: 'TC42', reputation: 65, money: 4100000, budget: 820000, fanBase: 0.38, primaryColor: 0xFF206C49, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Florestas', capacity: 12000),
+  ClubSeed(id: 'br-club-043', name: 'Vale Siderúrgico FC', nickname: 'Siderúrgico', shortName: 'TC43', reputation: 64, money: 3750000, budget: 750000, fanBase: 0.35, primaryColor: 0xFFB9A132, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Siderúrgico', capacity: 11000),
+  ClubSeed(id: 'br-club-044', name: 'Baía do Norte AC', nickname: 'Baía do Norte', shortName: 'TC44', reputation: 68, money: 5150000, budget: 1030000, fanBase: 0.46, primaryColor: 0xFF2377A1, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Baía do Norte', capacity: 24000),
+  ClubSeed(id: 'br-club-045', name: 'Serra dos Vinhedos FC', nickname: 'Vinhedos', shortName: 'TC45', reputation: 64, money: 3750000, budget: 750000, fanBase: 0.35, primaryColor: 0xFF6C2642, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Vinhedos', capacity: 15000),
+  ClubSeed(id: 'br-club-046', name: 'Vale dos Tecelões EC', nickname: 'Tecelões', shortName: 'TC46', reputation: 63, money: 3400000, budget: 680000, fanBase: 0.33, primaryColor: 0xFFCB9D37, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Tecelões', capacity: 9000),
+  ClubSeed(id: 'br-club-047', name: 'Bosque Campineiro FC', nickname: 'Bosque', shortName: 'TC47', reputation: 66, money: 4450000, budget: 890000, fanBase: 0.41, primaryColor: 0xFF216B43, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Bosque', capacity: 18000),
+  ClubSeed(id: 'br-club-048', name: 'Verdes do Litoral EC', nickname: 'Verdes', shortName: 'TC48', reputation: 60, money: 2350000, budget: 470000, fanBase: 0.26, primaryColor: 0xFF3A814E, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Verdes', capacity: 5000),
+  ClubSeed(id: 'br-club-049', name: 'União do Cotinguiba', nickname: 'Cotinguiba', shortName: 'TC49', reputation: 63, money: 3400000, budget: 680000, fanBase: 0.33, primaryColor: 0xFF26589E, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Cotinguiba', capacity: 12000),
+  ClubSeed(id: 'br-club-050', name: 'Campos do Alto Uruguai', nickname: 'Alto Uruguai', shortName: 'TC50', reputation: 63, money: 3400000, budget: 680000, fanBase: 0.33, primaryColor: 0xFF41814E, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Alto Uruguai', capacity: 10000),
+  ClubSeed(id: 'br-club-051', name: 'Jardim do Norte FC', nickname: 'Jardim', shortName: 'TC51', reputation: 65, money: 4100000, budget: 820000, fanBase: 0.38, primaryColor: 0xFF333333, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Jardim', capacity: 13000),
+  ClubSeed(id: 'br-club-052', name: 'Colinas Paulistas AC', nickname: 'Colinas', shortName: 'TC52', reputation: 64, money: 3750000, budget: 750000, fanBase: 0.35, primaryColor: 0xFFB32F3D, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Colinas', capacity: 10000),
+  ClubSeed(id: 'br-club-053', name: 'Porto das Falésias FC', nickname: 'Falésias', shortName: 'TC53', reputation: 65, money: 4100000, budget: 820000, fanBase: 0.38, primaryColor: 0xFF272727, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Falésias', capacity: 16000),
+  ClubSeed(id: 'br-club-054', name: 'Ilha das Pontes EC', nickname: 'Ilha', shortName: 'TC54', reputation: 65, money: 4100000, budget: 820000, fanBase: 0.38, primaryColor: 0xFF313131, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Ilha', capacity: 19000),
+  ClubSeed(id: 'br-club-055', name: 'Planalto Central AC', nickname: 'Planalto', shortName: 'TC55', reputation: 60, money: 2350000, budget: 470000, fanBase: 0.26, primaryColor: 0xFFAA3636, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Planalto', capacity: 8000),
+  ClubSeed(id: 'br-club-056', name: 'Serras Sergipanas FC', nickname: 'Serras', shortName: 'TC56', reputation: 60, money: 2350000, budget: 470000, fanBase: 0.26, primaryColor: 0xFF287CB1, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Serras', capacity: 7000),
+  ClubSeed(id: 'br-club-057', name: 'Costa das Enseadas EC', nickname: 'Enseadas', shortName: 'TC57', reputation: 61, money: 2700000, budget: 540000, fanBase: 0.28, primaryColor: 0xFF1B659A, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Enseadas', capacity: 6500),
+  ClubSeed(id: 'br-club-058', name: 'Arruda do Sol FC', nickname: 'Arruda do Sol', shortName: 'TC58', reputation: 67, money: 4800000, budget: 960000, fanBase: 0.43, primaryColor: 0xFFB32939, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Arruda do Sol', capacity: 26000),
+  ClubSeed(id: 'br-club-059', name: 'Laranjais do Interior', nickname: 'Laranjais', shortName: 'TC59', reputation: 61, money: 2700000, budget: 540000, fanBase: 0.28, primaryColor: 0xFF272727, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Laranjais', capacity: 12000),
+  ClubSeed(id: 'br-club-060', name: 'Ilha dos Azulejos AC', nickname: 'Azulejos', shortName: 'TC60', reputation: 59, money: 2000000, budget: 400000, fanBase: 0.23, primaryColor: 0xFF285B9B, secondaryColor: 0xFFF4F4F4, stadium: 'Estádio Azulejos', capacity: 9000),
+];
+
+const clubSeeds = <ClubSeed>[...clubSeeds2026, ...seriesBClubSeeds2026, ...seriesCClubSeeds2026, ...seriesDClubSeeds2026];

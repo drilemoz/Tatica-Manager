@@ -19,6 +19,8 @@ import 'board_objective_engine.dart';
 import '../finance/club_administration_engine.dart';
 import '../competition/competition_calendar_engine.dart';
 import '../competition/competition_schedule_engine.dart';
+import '../competition/competition_state_engine.dart';
+import '../competition/national_cup_career_engine.dart';
 import '../league/league_engine.dart';
 import '../lineup/lineup_engine.dart';
 import '../player/player_factory.dart';
@@ -40,15 +42,25 @@ abstract final class CareerFactory {
     bool clubIdentityPackIsValidated = false,
     CareerLeagueSetup? leagueSetup,
     GameSettings settings = const GameSettings(),
+    // Internal test path; not exposed by the career selector.
+    bool experimentalNationalCup = false,
   }) {
-    final effectiveLeagueSetup = CareerLeaguePlanner.normalize(
-      setup: leagueSetup ??
-          CareerLeaguePlanner.forPreset(
+    // Chamadas legadas sem configuração explícita da Série A continuam
+    // criando o mundo original. O fluxo de nova carreira envia o preset.
+    final effectiveLeagueSetup = leagueSetup == null &&
+            CompetitionCatalog.primarySeriesForClub(userClubId).id == 'br-series-a'
+        ? const CareerLeagueSetup(competitions: {'br-series-a': LeagueLoadLevel.full})
+        : CareerLeaguePlanner.normalize(
+            setup: leagueSetup ?? CareerLeaguePlanner.forPreset(userClubId: userClubId),
             userClubId: userClubId,
-            preset: CareerWorldPreset.balanced,
-          ),
-      userClubId: userClubId,
-    );
+          );
+    if (experimentalNationalCup &&
+        !CareerLeaguePlanner.supportsNationalCupTest(effectiveLeagueSetup)) {
+      throw ArgumentError('O teste da Copa exige o preset Mundo amplo.');
+    }
+    if (effectiveLeagueSetup.isLoaded('br-series-d') && season != 2026) {
+      throw ArgumentError('A carreira com Série D começa na temporada-base 2026.');
+    }
     final activeClubIds = CareerLeaguePlanner.activeClubIds(effectiveLeagueSetup);
     final primarySeries = CompetitionCatalog.primarySeriesForClub(userClubId);
     final primaryClubIds = primarySeries.clubIds.toSet();
@@ -62,7 +74,7 @@ abstract final class CareerFactory {
         ? null
         : clubIdentityPackIsValidated
             ? clubIdentityPack
-            : ClubIdentityEngine.normalizeAndValidatePack(clubIdentityPack);
+            : ClubIdentityEngine.upgradeStoredDefaultPack(clubIdentityPack);
     final identities = normalizedPack == null
         ? const <String, ClubIdentity>{}
         : {for (final identity in normalizedPack.clubs) identity.clubId: identity};
@@ -92,6 +104,7 @@ abstract final class CareerFactory {
             clubId: seedBase.id,
             clubReputation: seedBase.reputation,
             season: season,
+            salaryPercent: CompetitionCatalog.economyFor(CompetitionCatalog.primarySeriesForClub(seedBase.id).id).initialSalaryPercent,
           );
       final base = identity == null
           ? seedBase
@@ -137,15 +150,15 @@ abstract final class CareerFactory {
         competition: competition,
         clubs: competitionClubs,
         season: season,
+        orderedClubIds: competition.groupKnockoutRules != null ? competition.clubIds : null,
       );
       generatedFixtures.addAll(competitionFixtures);
-      final participantClubIds =
-          competitionClubs.map((club) => club.id).toList(growable: false);
+      final participantClubIds = competition.groupKnockoutRules != null
+          ? competition.clubIds.toList() : competitionClubs.map((club) => club.id).toList(growable: false);
       final initialStandings = competition.format.hasLeagueTable
           ? LeagueEngine.initialStandings(competitionClubs)
           : const <Standing>[];
-      competitionStates.add(
-        CompetitionSeasonState(
+      final initialState = CompetitionSeasonState(
           competitionId: competition.id,
           participantClubIds: participantClubIds,
           standings: initialStandings,
@@ -159,18 +172,22 @@ abstract final class CareerFactory {
                   ),
                 ]
               : const [],
-        ),
-      );
+        );
+      competitionStates.add(competition.groupKnockoutRules == null ? initialState :
+        CompetitionStateEngine.rebuild(state: initialState, clubs: competitionClubs, fixtures: competitionFixtures));
     }
     final fixtures = CompetitionCalendarEngine.resolveClubConflicts(
       generatedFixtures,
     );
-    final initialDate = CareerCalendarEngine.initialDateFor(
+    final leagueInitialDate = CareerCalendarEngine.initialDateFor(
       fixtures: fixtures,
       userClubId: userClubId,
       season: season,
     );
 
+    final cupStart = season == 2026 ? DateTime(season, 2, 15) : DateTime(season, 1, 3);
+    final initialDate = experimentalNationalCup && cupStart.isBefore(leagueInitialDate)
+        ? cupStart : leagueInitialDate;
     final importedManagers = normalizedPack?.managers;
     final sourceManagers = importedManagers != null
         ? importedManagers
@@ -273,7 +290,10 @@ abstract final class CareerFactory {
         competitionStates: competitionStates,
       ),
     );
-    final initialized = ClubAdministrationEngine.ensureInitialized(career);
+    final initialized = ClubAdministrationEngine.ensureInitialized(
+      ClubAdministrationEngine.applySeasonTransferLimits(experimentalNationalCup
+          ? NationalCupCareerEngine.initialize(career, seed: seed) : career),
+    );
     return initialized.copyWith(
       boardObjective: BoardObjectiveEngine.create(initialized),
     );

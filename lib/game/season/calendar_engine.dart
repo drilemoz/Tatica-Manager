@@ -18,16 +18,13 @@ abstract final class CareerCalendarEngine {
     required String userClubId,
     required int season,
   }) {
-    final userFixtures = fixtures
-        .where((fixture) =>
-            fixture.homeClubId == userClubId || fixture.awayClubId == userClubId)
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
-    if (userFixtures.isEmpty) return DateTime(season, 1, 1);
-    final firstDate = _dateOnly(userFixtures.first.date);
-    return firstDate.subtract(
+    final yearStart = DateTime(season, 1, 1);
+    if (!fixtures.any((f) => f.homeClubId == userClubId || f.awayClubId == userClubId)) return yearStart;
+    final firstDate = _dateOnly(fixtures.map((fixture) => fixture.date).reduce((a, b) => a.isBefore(b) ? a : b));
+    final preparation = firstDate.subtract(
       const Duration(days: preparationDaysBeforeFirstMatch),
     );
+    return preparation.isBefore(yearStart) ? yearStart : preparation;
   }
 
   static CareerState advanceDay(CareerState state) {
@@ -40,6 +37,9 @@ abstract final class CareerCalendarEngine {
 
     final nextFixture = state.managerEmployed ? state.nextUserFixture : null;
     final nextDate = _dateOnly(state.currentDate).add(const Duration(days: 1));
+    if (state.leagueSetup.isLoaded('br-national-cup') && nextDate.year != state.season) {
+      throw StateError('Calendário da Copa incompleto no encerramento da temporada.');
+    }
     if (nextFixture != null && nextDate.isAfter(_dateOnly(nextFixture.date))) {
       throw StateError('Não é possível avançar além de uma partida pendente.');
     }

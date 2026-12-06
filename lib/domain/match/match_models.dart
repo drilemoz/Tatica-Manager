@@ -28,6 +28,9 @@ class MatchFixture {
     this.kickoffMinute = 0,
     this.played = false,
     this.score,
+    this.cardStatistics,
+    this.penaltyScore,
+    this.neutralVenue = false,
   });
 
   final String id;
@@ -44,6 +47,18 @@ class MatchFixture {
   final int kickoffMinute;
   final bool played;
   final MatchScore? score;
+  final MatchStatistics? cardStatistics;
+  final MatchScore? penaltyScore;
+  final bool neutralVenue;
+
+  /// Generic neutral venue, independent of the nominal host's property.
+  String venueLabel(String homeStadiumName) {
+    if (!neutralVenue) return homeStadiumName;
+    if (competitionId == 'br-national-cup' && date.year == 2026) {
+      return 'Estádio Nacional — Brasília';
+    }
+    return 'Estádio neutro da federação';
+  }
 
   String get kickoffLabel =>
       '${kickoffHour.toString().padLeft(2, '0')}:${kickoffMinute.toString().padLeft(2, '0')}';
@@ -51,6 +66,9 @@ class MatchFixture {
   MatchFixture copyWith({
     bool? played,
     MatchScore? score,
+    MatchStatistics? cardStatistics,
+    MatchScore? penaltyScore,
+    bool? neutralVenue,
     DateTime? date,
     String? competitionId,
     String? stageId,
@@ -77,6 +95,9 @@ class MatchFixture {
         kickoffMinute: kickoffMinute ?? this.kickoffMinute,
         played: played ?? this.played,
         score: score ?? this.score,
+        cardStatistics: cardStatistics ?? this.cardStatistics,
+        penaltyScore: penaltyScore ?? this.penaltyScore,
+        neutralVenue: neutralVenue ?? this.neutralVenue,
       );
 
   Map<String, dynamic> toJson() => {
@@ -93,7 +114,10 @@ class MatchFixture {
         'kickoffHour': kickoffHour,
         'kickoffMinute': kickoffMinute,
         'played': played,
+        if (neutralVenue) 'neutralVenue': true,
         'score': score?.toJson(),
+        if (cardStatistics != null) 'cardStatistics': cardStatistics!.toJson(),
+        if (penaltyScore != null) 'penaltyScore': penaltyScore!.toJson(),
       };
 
   factory MatchFixture.fromJson(Map<String, dynamic> json) => MatchFixture(
@@ -110,6 +134,9 @@ class MatchFixture {
         kickoffHour: (json['kickoffHour'] as int? ?? 16).clamp(0, 23).toInt(),
         kickoffMinute: (json['kickoffMinute'] as int? ?? 0).clamp(0, 59).toInt(),
         played: json['played'] as bool? ?? false,
+        neutralVenue: json['neutralVenue'] as bool? ?? false,
+        cardStatistics: json['cardStatistics'] == null ? null : MatchStatistics.fromJson(Map<String, dynamic>.from(json['cardStatistics'] as Map)),
+        penaltyScore: json['penaltyScore'] == null ? null : MatchScore.fromJson(Map<String, dynamic>.from(json['penaltyScore'] as Map)),
         score: json['score'] == null
             ? null
             : MatchScore.fromJson(

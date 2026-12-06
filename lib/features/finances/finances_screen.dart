@@ -6,6 +6,7 @@ import '../../app/widgets/common.dart';
 import '../../app/widgets/management_dashboard_widgets.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../data/competition_catalog.dart';
 import '../../domain/finance/finance.dart';
 import '../../domain/finance/sponsorship.dart';
 import '../../domain/player/player.dart';
@@ -60,7 +61,7 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
         appBar: GameTopBar(
           title: 'Finanças',
           subtitle:
-              'Temporada ${career.season} • ${career.currentDate.month.toString().padLeft(2, '0')}/${career.currentDate.year}',
+              '${CompetitionCatalog.seriesById(career.primaryCompetitionId).name} • Temporada ${career.season} • ${career.currentDate.month.toString().padLeft(2, '0')}/${career.currentDate.year}',
         ),
         body: Column(
           children: [

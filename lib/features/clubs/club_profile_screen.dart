@@ -21,7 +21,7 @@ class ClubProfileScreen extends ConsumerWidget {
     final career = ref.watch(gameControllerProvider).career!;
     final club = career.clubs.firstWhere((item) => item.id == clubId);
     final squad = [...club.squad]..sort((a, b) => b.overall.compareTo(a.overall));
-    final clubCompetition = CompetitionCatalog.primarySeriesForClub(club.id);
+    final clubCompetition = CompetitionCatalog.seriesById(career.nationalLeagueIdForClub(club.id));
     final ordered = [...career.standingsFor(clubCompetition.id)]
       ..sort((a, b) {
         final points = b.points.compareTo(a.points);

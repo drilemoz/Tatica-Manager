@@ -20,7 +20,7 @@ import 'package:tatica_manager/game/match/engine/match_engine.dart';
 
 void main() {
   test('clubes padrão usam IDs neutros permanentes e únicos', () {
-    expect(clubSeeds, hasLength(20));
+    expect(clubSeeds, hasLength(156));
     expect(
       clubSeeds.map((club) => club.id).toSet(),
       hasLength(clubSeeds.length),

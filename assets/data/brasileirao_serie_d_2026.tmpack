@@ -1,0 +1,584 @@
+{
+  "format": "tatica-manager-clubs",
+  "version": 3,
+  "name": "Série D 2026 — nomes de clubes",
+  "author": "Tática Manager — base experimental",
+  "clubs": [
+    {
+      "id": "br-club-061",
+      "name": "Nacional-AM",
+      "nickname": "Nacional-AM",
+      "shortName": "NAC"
+    },
+    {
+      "id": "br-club-062",
+      "name": "Manaus-AM",
+      "nickname": "Manaus-AM",
+      "shortName": "MAN"
+    },
+    {
+      "id": "br-club-063",
+      "name": "Manauara-AM",
+      "nickname": "Manauara-AM",
+      "shortName": "MAN0"
+    },
+    {
+      "id": "br-club-064",
+      "name": "GAS-RR",
+      "nickname": "GAS-RR",
+      "shortName": "GAS"
+    },
+    {
+      "id": "br-club-065",
+      "name": "Monte Roraima-RR",
+      "nickname": "Monte Roraima-RR",
+      "shortName": "MON"
+    },
+    {
+      "id": "br-club-066",
+      "name": "São Raimundo-RR",
+      "nickname": "São Raimundo-RR",
+      "shortName": "SAO0"
+    },
+    {
+      "id": "br-club-067",
+      "name": "Independência-AC",
+      "nickname": "Independência-AC",
+      "shortName": "IND"
+    },
+    {
+      "id": "br-club-068",
+      "name": "Galvez-AC",
+      "nickname": "Galvez-AC",
+      "shortName": "GAL"
+    },
+    {
+      "id": "br-club-069",
+      "name": "Humaitá-AC",
+      "nickname": "Humaitá-AC",
+      "shortName": "HUM"
+    },
+    {
+      "id": "br-club-070",
+      "name": "Porto Velho-RO",
+      "nickname": "Porto Velho-RO",
+      "shortName": "POR"
+    },
+    {
+      "id": "br-club-071",
+      "name": "Guaporé-RO",
+      "nickname": "Guaporé-RO",
+      "shortName": "GUA0"
+    },
+    {
+      "id": "br-club-072",
+      "name": "Araguaína-TO",
+      "nickname": "Araguaína-TO",
+      "shortName": "ARA"
+    },
+    {
+      "id": "br-club-073",
+      "name": "Gama-DF",
+      "nickname": "Gama-DF",
+      "shortName": "GAM"
+    },
+    {
+      "id": "br-club-074",
+      "name": "Brasiliense-DF",
+      "nickname": "Brasiliense-DF",
+      "shortName": "BRA"
+    },
+    {
+      "id": "br-club-075",
+      "name": "Luverdense-MT",
+      "nickname": "Luverdense-MT",
+      "shortName": "LUV"
+    },
+    {
+      "id": "br-club-076",
+      "name": "Primavera-MT",
+      "nickname": "Primavera-MT",
+      "shortName": "PRI"
+    },
+    {
+      "id": "br-club-077",
+      "name": "Inhumas-GO",
+      "nickname": "Inhumas-GO",
+      "shortName": "INH"
+    },
+    {
+      "id": "br-club-078",
+      "name": "Aparecidense-GO",
+      "nickname": "Aparecidense-GO",
+      "shortName": "APA"
+    },
+    {
+      "id": "br-club-079",
+      "name": "Capital-DF",
+      "nickname": "Capital-DF",
+      "shortName": "CAP0"
+    },
+    {
+      "id": "br-club-080",
+      "name": "Ceilândia-DF",
+      "nickname": "Ceilândia-DF",
+      "shortName": "CEI"
+    },
+    {
+      "id": "br-club-081",
+      "name": "Mixto-MT",
+      "nickname": "Mixto-MT",
+      "shortName": "MIX"
+    },
+    {
+      "id": "br-club-082",
+      "name": "Operário-MT",
+      "nickname": "Operário-MT",
+      "shortName": "OPE0"
+    },
+    {
+      "id": "br-club-083",
+      "name": "União-MT",
+      "nickname": "União-MT",
+      "shortName": "UNI"
+    },
+    {
+      "id": "br-club-084",
+      "name": "Goiatuba-GO",
+      "nickname": "Goiatuba-GO",
+      "shortName": "GOI0"
+    },
+    {
+      "id": "br-club-085",
+      "name": "Trem-AP",
+      "nickname": "Trem-AP",
+      "shortName": "TRE"
+    },
+    {
+      "id": "br-club-086",
+      "name": "Oratório-AP",
+      "nickname": "Oratório-AP",
+      "shortName": "ORA"
+    },
+    {
+      "id": "br-club-087",
+      "name": "Tuna Luso-PA",
+      "nickname": "Tuna Luso-PA",
+      "shortName": "TUN"
+    },
+    {
+      "id": "br-club-088",
+      "name": "Águia de Marabá-PA",
+      "nickname": "Águia de Marabá-PA",
+      "shortName": "AGU"
+    },
+    {
+      "id": "br-club-089",
+      "name": "Tocantinópolis-TO",
+      "nickname": "Tocantinópolis-TO",
+      "shortName": "TOC"
+    },
+    {
+      "id": "br-club-090",
+      "name": "Imperatriz-MA",
+      "nickname": "Imperatriz-MA",
+      "shortName": "IMP0"
+    },
+    {
+      "id": "br-club-091",
+      "name": "Sampaio Corrêa-MA",
+      "nickname": "Sampaio Corrêa-MA",
+      "shortName": "SAM"
+    },
+    {
+      "id": "br-club-092",
+      "name": "Moto Club-MA",
+      "nickname": "Moto Club-MA",
+      "shortName": "MOT"
+    },
+    {
+      "id": "br-club-093",
+      "name": "IAPE-MA",
+      "nickname": "IAPE-MA",
+      "shortName": "IAP"
+    },
+    {
+      "id": "br-club-094",
+      "name": "Maracanã-CE",
+      "nickname": "Maracanã-CE",
+      "shortName": "MAR0"
+    },
+    {
+      "id": "br-club-095",
+      "name": "Iguatu-CE",
+      "nickname": "Iguatu-CE",
+      "shortName": "IGU"
+    },
+    {
+      "id": "br-club-096",
+      "name": "Parnahyba-PI",
+      "nickname": "Parnahyba-PI",
+      "shortName": "PAR"
+    },
+    {
+      "id": "br-club-097",
+      "name": "Ferroviário-CE",
+      "nickname": "Ferroviário-CE",
+      "shortName": "FER0"
+    },
+    {
+      "id": "br-club-098",
+      "name": "Tirol-CE",
+      "nickname": "Tirol-CE",
+      "shortName": "TIR"
+    },
+    {
+      "id": "br-club-099",
+      "name": "Atlético-CE",
+      "nickname": "Atlético-CE",
+      "shortName": "ATL"
+    },
+    {
+      "id": "br-club-100",
+      "name": "Altos-PI",
+      "nickname": "Altos-PI",
+      "shortName": "ALT"
+    },
+    {
+      "id": "br-club-101",
+      "name": "Piauí-PI",
+      "nickname": "Piauí-PI",
+      "shortName": "PIA"
+    },
+    {
+      "id": "br-club-102",
+      "name": "Fluminense-PI",
+      "nickname": "Fluminense-PI",
+      "shortName": "FLU0"
+    },
+    {
+      "id": "br-club-103",
+      "name": "ABC-RN",
+      "nickname": "ABC-RN",
+      "shortName": "ABC0"
+    },
+    {
+      "id": "br-club-104",
+      "name": "América-RN",
+      "nickname": "América-RN",
+      "shortName": "AME"
+    },
+    {
+      "id": "br-club-105",
+      "name": "Laguna-RN",
+      "nickname": "Laguna-RN",
+      "shortName": "LAG"
+    },
+    {
+      "id": "br-club-106",
+      "name": "Sousa-PB",
+      "nickname": "Sousa-PB",
+      "shortName": "SOU"
+    },
+    {
+      "id": "br-club-107",
+      "name": "Maguary-PE",
+      "nickname": "Maguary-PE",
+      "shortName": "MAG"
+    },
+    {
+      "id": "br-club-108",
+      "name": "Central-PE",
+      "nickname": "Central-PE",
+      "shortName": "CEN"
+    },
+    {
+      "id": "br-club-109",
+      "name": "Retrô-PE",
+      "nickname": "Retrô-PE",
+      "shortName": "RET"
+    },
+    {
+      "id": "br-club-110",
+      "name": "Decisão-PE",
+      "nickname": "Decisão-PE",
+      "shortName": "DEC"
+    },
+    {
+      "id": "br-club-111",
+      "name": "Serra Branca-PB",
+      "nickname": "Serra Branca-PB",
+      "shortName": "SER"
+    },
+    {
+      "id": "br-club-112",
+      "name": "Treze-PB",
+      "nickname": "Treze-PB",
+      "shortName": "TRE0"
+    },
+    {
+      "id": "br-club-113",
+      "name": "Lagarto-SE",
+      "nickname": "Lagarto-SE",
+      "shortName": "LAG0"
+    },
+    {
+      "id": "br-club-114",
+      "name": "Sergipe-SE",
+      "nickname": "Sergipe-SE",
+      "shortName": "SER0"
+    },
+    {
+      "id": "br-club-115",
+      "name": "ASA-AL",
+      "nickname": "ASA-AL",
+      "shortName": "ASA"
+    },
+    {
+      "id": "br-club-116",
+      "name": "CSA-AL",
+      "nickname": "CSA-AL",
+      "shortName": "CSA"
+    },
+    {
+      "id": "br-club-117",
+      "name": "CSE-AL",
+      "nickname": "CSE-AL",
+      "shortName": "CSE"
+    },
+    {
+      "id": "br-club-118",
+      "name": "Jacuipense-BA",
+      "nickname": "Jacuipense-BA",
+      "shortName": "JAC"
+    },
+    {
+      "id": "br-club-119",
+      "name": "Atlético-BA",
+      "nickname": "Atlético-BA",
+      "shortName": "ATL0"
+    },
+    {
+      "id": "br-club-120",
+      "name": "Juazeirense-BA",
+      "nickname": "Juazeirense-BA",
+      "shortName": "JUA"
+    },
+    {
+      "id": "br-club-121",
+      "name": "Uberlândia-MG",
+      "nickname": "Uberlândia-MG",
+      "shortName": "UBE"
+    },
+    {
+      "id": "br-club-122",
+      "name": "Betim-MG",
+      "nickname": "Betim-MG",
+      "shortName": "BET"
+    },
+    {
+      "id": "br-club-123",
+      "name": "CRAC-GO",
+      "nickname": "CRAC-GO",
+      "shortName": "CRA"
+    },
+    {
+      "id": "br-club-124",
+      "name": "ABECAT-GO",
+      "nickname": "ABECAT-GO",
+      "shortName": "ABE"
+    },
+    {
+      "id": "br-club-125",
+      "name": "Operário-MS",
+      "nickname": "Operário-MS",
+      "shortName": "OPE1"
+    },
+    {
+      "id": "br-club-126",
+      "name": "Ivinhema-MS",
+      "nickname": "Ivinhema-MS",
+      "shortName": "IVI"
+    },
+    {
+      "id": "br-club-127",
+      "name": "Porto-BA",
+      "nickname": "Porto-BA",
+      "shortName": "POR0"
+    },
+    {
+      "id": "br-club-128",
+      "name": "Rio Branco-ES",
+      "nickname": "Rio Branco-ES",
+      "shortName": "RIO"
+    },
+    {
+      "id": "br-club-129",
+      "name": "Vitória-ES",
+      "nickname": "Vitória-ES",
+      "shortName": "VIT0"
+    },
+    {
+      "id": "br-club-130",
+      "name": "Real Noroeste-ES",
+      "nickname": "Real Noroeste-ES",
+      "shortName": "REA"
+    },
+    {
+      "id": "br-club-131",
+      "name": "Tombense-MG",
+      "nickname": "Tombense-MG",
+      "shortName": "TOM"
+    },
+    {
+      "id": "br-club-132",
+      "name": "Democrata GV-MG",
+      "nickname": "Democrata GV-MG",
+      "shortName": "DEM"
+    },
+    {
+      "id": "br-club-133",
+      "name": "Madureira-RJ",
+      "nickname": "Madureira-RJ",
+      "shortName": "MAD"
+    },
+    {
+      "id": "br-club-134",
+      "name": "Portuguesa-RJ",
+      "nickname": "Portuguesa-RJ",
+      "shortName": "POR1"
+    },
+    {
+      "id": "br-club-135",
+      "name": "America-RJ",
+      "nickname": "America-RJ",
+      "shortName": "AME0"
+    },
+    {
+      "id": "br-club-136",
+      "name": "Portuguesa-SP",
+      "nickname": "Portuguesa-SP",
+      "shortName": "POR2"
+    },
+    {
+      "id": "br-club-137",
+      "name": "Água Santa-SP",
+      "nickname": "Água Santa-SP",
+      "shortName": "AGU0"
+    },
+    {
+      "id": "br-club-138",
+      "name": "Pouso Alegre-MG",
+      "nickname": "Pouso Alegre-MG",
+      "shortName": "POU"
+    },
+    {
+      "id": "br-club-139",
+      "name": "Nova Iguaçu-RJ",
+      "nickname": "Nova Iguaçu-RJ",
+      "shortName": "NOV0"
+    },
+    {
+      "id": "br-club-140",
+      "name": "Sampaio Corrêa-RJ",
+      "nickname": "Sampaio Corrêa-RJ",
+      "shortName": "SAM0"
+    },
+    {
+      "id": "br-club-141",
+      "name": "Maricá-RJ",
+      "nickname": "Maricá-RJ",
+      "shortName": "MAR1"
+    },
+    {
+      "id": "br-club-142",
+      "name": "XV de Piracicaba-SP",
+      "nickname": "XV de Piracicaba-SP",
+      "shortName": "XVD"
+    },
+    {
+      "id": "br-club-143",
+      "name": "Noroeste-SP",
+      "nickname": "Noroeste-SP",
+      "shortName": "NOR"
+    },
+    {
+      "id": "br-club-144",
+      "name": "Velo Clube-SP",
+      "nickname": "Velo Clube-SP",
+      "shortName": "VEL"
+    },
+    {
+      "id": "br-club-145",
+      "name": "Cianorte-PR",
+      "nickname": "Cianorte-PR",
+      "shortName": "CIA"
+    },
+    {
+      "id": "br-club-146",
+      "name": "FC Cascavel-PR",
+      "nickname": "FC Cascavel-PR",
+      "shortName": "FCC"
+    },
+    {
+      "id": "br-club-147",
+      "name": "Santa Catarina-SC",
+      "nickname": "Santa Catarina-SC",
+      "shortName": "SAN0"
+    },
+    {
+      "id": "br-club-148",
+      "name": "Joinville-SC",
+      "nickname": "Joinville-SC",
+      "shortName": "JOI"
+    },
+    {
+      "id": "br-club-149",
+      "name": "Guarany de Bagé-RS",
+      "nickname": "Guarany de Bagé-RS",
+      "shortName": "GUA1"
+    },
+    {
+      "id": "br-club-150",
+      "name": "São Luiz-RS",
+      "nickname": "São Luiz-RS",
+      "shortName": "SAO1"
+    },
+    {
+      "id": "br-club-151",
+      "name": "Blumenau-SC",
+      "nickname": "Blumenau-SC",
+      "shortName": "BLU"
+    },
+    {
+      "id": "br-club-152",
+      "name": "Marcílio Dias-SC",
+      "nickname": "Marcílio Dias-SC",
+      "shortName": "MAR2"
+    },
+    {
+      "id": "br-club-153",
+      "name": "São Joseense-PR",
+      "nickname": "São Joseense-PR",
+      "shortName": "SAO2"
+    },
+    {
+      "id": "br-club-154",
+      "name": "Azuriz-PR",
+      "nickname": "Azuriz-PR",
+      "shortName": "AZU"
+    },
+    {
+      "id": "br-club-155",
+      "name": "São José-RS",
+      "nickname": "São José-RS",
+      "shortName": "SAO3"
+    },
+    {
+      "id": "br-club-156",
+      "name": "Brasil-RS",
+      "nickname": "Brasil-RS",
+      "shortName": "BRA0"
+    }
+  ]
+}
