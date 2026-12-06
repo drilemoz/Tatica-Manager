@@ -21,7 +21,9 @@ abstract final class NationalCupFinanceEngine {
 
   static int finalPrize(MatchFixture played, String clubId) {
     if (played.stageId != 'final' ||
-        (clubId != played.homeClubId && clubId != played.awayClubId)) return 0;
+        (clubId != played.homeClubId && clubId != played.awayClubId)) {
+      return 0;
+    }
     final winner = NationalCupEngine.winner([played], 1);
     if (winner == null) return 0;
     return winner == clubId ? 78000000 : 34000000;

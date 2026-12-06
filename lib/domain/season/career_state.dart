@@ -404,7 +404,9 @@ class CareerState {
       final games = fixturesForCompetition(cupId);
       if (cup?.nationalCupQualification?.season != season || cup?.completed != true ||
           games.length != rules.totalMatches || games.map((f) => f.id).toSet().length != rules.totalMatches ||
-          games.any((f) => !f.played || f.score == null)) return false;
+          games.any((f) => !f.played || f.score == null)) {
+        return false;
+      }
     }
     if (loadedCompetitionIds.isEmpty) {
       return fixtures.isNotEmpty && fixtures.every((fixture) => fixture.played);
@@ -422,7 +424,9 @@ class CareerState {
         if (knockout != null && (competitionFixtures.length != knockout.totalMatches ||
             competitionFixtures.map((f) => f.id).toSet().length != knockout.totalMatches ||
             competitionFixtures.any((f) => f.score == null) ||
-            competitionStateOrNull(competitionId)?.completed != true)) return false;
+            competitionStateOrNull(competitionId)?.completed != true)) {
+          return false;
+        }
         final rules = definition?.divisionRules;
         final expectedPlayoff = rules?.promotionPlayoffs.fold<int>(0, (sum, pair) => sum + pair.legs) ?? 0;
         final groups = rules?.promotionGroups;

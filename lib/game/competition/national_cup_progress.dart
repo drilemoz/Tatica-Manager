@@ -20,7 +20,9 @@ abstract final class NationalCupProgress {
   static ({MatchScore aggregate, String winnerId})? decidedTie(
       MatchFixture fixture, List<MatchFixture> fixtures) {
     if (fixture.competitionId != NationalCupEngine.rules.competitionId ||
-        fixture.tieId == null || !fixture.played) return null;
+        fixture.tieId == null || !fixture.played) {
+      return null;
+    }
     final phases = NationalCupRules.forSeason(fixture.date.year).phases;
     final index = phases.indexWhere((p) => p.id == fixture.stageId);
     if (index < 0 || fixture.leg != phases[index].legs) return null;

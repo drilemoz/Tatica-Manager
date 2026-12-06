@@ -22,9 +22,13 @@ abstract final class NationalCupEngine {
     final first = ordered.first;
     if (first.leg != 1 || first.homeClubId == first.awayClubId ||
         ordered.any((f) => !f.played || f.score == null || f.score!.home < 0 || f.score!.away < 0 ||
-          f.tieId != first.tieId || f.stageId != first.stageId || f.competitionId != first.competitionId)) return null;
+          f.tieId != first.tieId || f.stageId != first.stageId || f.competitionId != first.competitionId)) {
+      return null;
+    }
     if (legs == 2 && (ordered.last.leg != 2 || ordered.last.homeClubId != first.awayClubId ||
-        ordered.last.awayClubId != first.homeClubId)) return null;
+        ordered.last.awayClubId != first.homeClubId)) {
+      return null;
+    }
     final last = ordered.last;
     final delta = first.score!.home - first.score!.away +
         (legs == 2 ? last.score!.away - last.score!.home : 0);
@@ -257,8 +261,10 @@ abstract final class NationalCupEngine {
         (w(44),w(45)),(w(46),w(47)),(w(49),w(48)),(w(51),w(50)),
         (w(52),w(53)),(w(54),w(55)),(w(57),w(56)),(special[0],w(58))];
     }
-    if (index == 3) return [for (var i = 0; i < winners.length; i += 2)
-      if ((i ~/ 2).isEven) (winners[i+1],winners[i]) else (winners[i],winners[i+1])];
+    if (index == 3) {
+      return [for (var i = 0; i < winners.length; i += 2)
+        if ((i ~/ 2).isEven) (winners[i+1],winners[i]) else (winners[i],winners[i+1])];
+    }
     if (index == 4) {
       final sorted = ranked([...winners,...entrants]);
       final top = sorted.sublist(0,16)..shuffle(random);

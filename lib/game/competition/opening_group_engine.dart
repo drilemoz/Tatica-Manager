@@ -53,13 +53,17 @@ abstract final class OpeningGroupEngine {
     if (clubs.length != size * 2 || clubs.map((c) => c.id).toSet().length != size * 2) return false;
     final main = fixtures.where((f) => f.stageId == 'main').toList();
     if (main.length != matches || main.map((f) => f.id).toSet().length != matches ||
-        main.any((f) => !f.played || f.score == null)) return false;
+        main.any((f) => !f.played || f.score == null)) {
+      return false;
+    }
     for (final entry in split(clubs).entries) {
       final ids = entry.value.map((c) => c.id).toSet();
       final games = main.where((f) => f.groupId == entry.key).toList();
       if (games.length != matches ~/ 2 || games.any((f) => !ids.contains(f.homeClubId) ||
           !ids.contains(f.awayClubId) || f.homeClubId == f.awayClubId) ||
-          games.map((f) => '${f.homeClubId}|${f.awayClubId}').toSet().length != matches ~/ 2) return false;
+          games.map((f) => '${f.homeClubId}|${f.awayClubId}').toSet().length != matches ~/ 2) {
+        return false;
+      }
       for (var round = 1; round <= rounds; round++) {
         final batch = games.where((f) => f.round == round).toList();
         if (batch.length != size ~/ 2 || batch.expand((f) => [f.homeClubId, f.awayClubId]).toSet().length != size) return false;

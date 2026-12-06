@@ -89,7 +89,9 @@ abstract final class GroupKnockoutProgressionEngine {
     final a = first.single, b = second.single;
     if (a.homeClubId != b.awayClubId || a.awayClubId != b.homeClubId ||
         a.homeClubId == a.awayClubId || a.tieId == null || a.tieId != b.tieId ||
-        a.stageId != b.stageId || a.competitionId != b.competitionId) return null;
+        a.stageId != b.stageId || a.competitionId != b.competitionId) {
+      return null;
+    }
     final diff1 = a.score!.away - a.score!.home;
     final diff2 = b.score!.home - b.score!.away;
     if (playoffAdvantage) {
@@ -225,7 +227,9 @@ abstract final class GroupKnockoutProgressionEngine {
     if (g == null) return snapshot;
     through.addAll(games.where((m) => m.stageId == stages[6]));
     if (through.length != rules.totalMatches || games.length != through.length ||
-        through.map((m) => m.id).toSet().length != through.length) return snapshot;
+        through.map((m) => m.id).toSet().length != through.length) {
+      return snapshot;
+    }
     snapshot.finalRanking.addAll([g.single, eliminated[stages[6]]!.single,
       ...campaign(eliminated[stages[4]]!, through), ...campaign(p, through),
       ...campaign(eliminated[stages[5]]!, through), ...campaign(eliminated[stages[2]]!, through),
@@ -285,7 +289,9 @@ abstract final class GroupKnockoutProgressionEngine {
       clubs: clubs, fixtures: fixtures, season: season);
     if (snapshot.finalRanking.length != orderedClubIds.length ||
         snapshot.finalRanking.toSet().length != orderedClubIds.length ||
-        snapshot.promoted.length != competition.groupKnockoutRules!.promotionPlaces) return null;
+        snapshot.promoted.length != competition.groupKnockoutRules!.promotionPlaces) {
+      return null;
+    }
     return CompetitionSeasonRecord(season: season, competitionId: competition.id,
       rankedClubIds: List.unmodifiable(snapshot.finalRanking),
       promotedClubIds: List.unmodifiable(snapshot.finalRanking.where(snapshot.promoted.contains)));

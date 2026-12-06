@@ -55,7 +55,9 @@ abstract final class PromotionGroupEngine {
     for (final r in byRound.keys.toList()..sort()) {
       final games = byRound[r]!;
       if (!finished(games, matchesPerRound) ||
-          games.expand((f) => [f.homeClubId, f.awayClubId]).toSet().length != matchesPerRound * 2) break;
+          games.expand((f) => [f.homeClubId, f.awayClubId]).toSet().length != matchesPerRound * 2) {
+        break;
+      }
       rounds++;
     }
     return CompetitionStageState(id: groupStage, kind: CompetitionStageKind.group,
@@ -188,7 +190,9 @@ abstract final class PromotionGroupEngine {
         final e = byId[f.id];
         return e == null || e.homeClubId != f.homeClubId || e.awayClubId != f.awayClubId ||
             e.round != f.round || e.groupId != f.groupId || e.leg != f.leg;
-      })) return const [];
+      })) {
+        return const [];
+      }
       final ids = existing.map((f) => f.id).toSet();
       final today = DateTime(currentDate.year, currentDate.month, currentDate.day);
       return expected.where((f) => !ids.contains(f.id) && !f.date.isBefore(today)).toList();

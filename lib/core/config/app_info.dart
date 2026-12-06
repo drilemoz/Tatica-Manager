@@ -7,11 +7,16 @@ class ReleaseNote {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.1.1.196';
+  static const String version = '0.1.1.197';
   static const String contactEmail = 'adriedson@outlook.com';
   static const String pixKey = 'adriedson@outlook.com';
 
   static const List<ReleaseNote> recentReleases = [
+    ReleaseNote(version: '0.1.1.197', title: 'Correção do CI 117', changes: [
+      'Corrigidos 16 avisos de blocos condicionais em oito arquivos Dart.',
+      'Regras esportivas, finanças e workflow preservados.',
+      'Copa experimental; novo CI e testes no Android pendentes.',
+    ]),
     ReleaseNote(version: '0.1.1.196', title: 'Copa Nacional — compilação de teste', changes: [
       'APK experimental opcional por execução manual do GitHub Actions, sem publicação oficial.',
       'Opt-in na criação de carreira Mundo amplo e reconciliação detalhada das fases salvas.',

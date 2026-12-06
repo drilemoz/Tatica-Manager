@@ -322,7 +322,9 @@ abstract final class FinanceEngine {
         final rules = competition.groupKnockoutRules!;
         if (members.length != rules.groupCount * rules.groupSize ||
             ids.length != members.length || registered.length != ids.length ||
-            registered.map((c) => c.id).toSet().length != ids.length) continue;
+            registered.map((c) => c.id).toSet().length != ids.length) {
+          continue;
+        }
         final record = GroupKnockoutProgressionEngine.outcome(
           competition: competition, orderedClubIds: members, clubs: registered,
           fixtures: fixtures, season: state.season,
@@ -439,8 +441,10 @@ abstract final class FinanceEngine {
 
     final tv = televisionRevenue(club, tablePosition, participants,
         competitionId: fixture.competitionId);
-    if (tv > 0) add('tv', 'Direitos de transmissão — rodada $round',
-        tv, FinanceKind.tvRights);
+    if (tv > 0) {
+      add('tv', 'Direitos de transmissão — rodada $round',
+          tv, FinanceKind.tvRights);
+    }
 
     final sponsorships = SponsorshipEngine.settleRound(
       club: club,
