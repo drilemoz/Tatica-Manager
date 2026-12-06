@@ -19,7 +19,17 @@ void main() {
     expect(cards, contains('não pode ser desfeita'));
     expect(repository, contains('CareerState.fromJson'));
     expect(repository, contains('nextUserFixture'));
-    expect(repository, contains('LeagueEngine.rebuildStandings'));
+    final summary = repository.substring(
+      repository.indexOf('static Map<String, Object?> _summaryValues'),
+      repository.indexOf('static CareerSaveSummary _summaryFromRow'),
+    );
+    expect(summary, contains('CompetitionStateEngine.rebuild('));
+    expect(summary, contains('career.competitionStateFor(career.primaryCompetitionId)'));
+    expect(summary, contains('career.clubsForPrimaryCompetition()'));
+    expect(summary, contains('career.primaryCompetitionFixtures'));
+    expect(summary, contains(').standings'));
+    expect(summary, contains('standing.clubId == career.userClubId'));
+    expect(summary, contains("'league_position': standingIndex >= 0 ? standingIndex + 1 : null"));
   });
 
   test('marca usa logo arredondada, subtítulo de save e diagnóstico pela versão', () {
